@@ -130,6 +130,48 @@ describe("automatic attachment", () => {
       }),
     ));
 
+  test("a call interrupted during its attach leaves the session usable: the next call attaches", () =>
+    runRexSdkTest((server) =>
+      Effect.gen(function* () {
+        server.handle("session.attach", () => Effect.never);
+        server.handle("block.close", () => Effect.succeed({ block_id: blockId, revision: 2 }));
+        const rex = yield* RexSdk;
+        const interrupted = yield* rex.blocks
+          .close({ sessionId, blockId })
+          .pipe(Effect.timeoutOption("50 millis"));
+        expect(Option.isNone(interrupted)).toBe(true);
+        handleAttach(server);
+        yield* rex.blocks.close({ sessionId, blockId }).pipe(Effect.timeout("2 seconds"));
+        expect(server.requests().map((request) => request.method)).toEqual([
+          "session.attach",
+          "session.attach",
+          "block.close",
+        ]);
+      }),
+    ));
+
+  test("a call that waits for another call's attach attaches itself when that call is interrupted", () =>
+    runRexSdkTest((server) =>
+      Effect.gen(function* () {
+        server.handle("session.attach", () => Effect.never);
+        server.handle("session.view", () => Effect.succeed(view(1)));
+        const rex = yield* RexSdk;
+        const first = yield* Effect.forkScoped(rex.sessions.view({ sessionId }));
+        const waiting = yield* Effect.forkScoped(
+          Effect.all([rex.sessions.view({ sessionId }), rex.sessions.view({ sessionId })], {
+            concurrency: "unbounded",
+          }),
+        );
+        yield* Effect.sleep("50 millis");
+        expect(server.requestsFor("session.attach").length).toBe(1);
+        handleAttach(server);
+        yield* Fiber.interrupt(first);
+        const views = yield* Fiber.join(waiting).pipe(Effect.timeout("2 seconds"));
+        expect(views.map((result) => result.sessionId)).toEqual([sessionId, sessionId]);
+        expect(server.requestsFor("session.attach").length).toBe(2);
+      }),
+    ));
+
   test("an explicit attach counts, and an explicit detach makes the next call attach again", () =>
     runRexSdkTest((server) =>
       Effect.gen(function* () {

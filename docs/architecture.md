@@ -89,7 +89,7 @@ Most session-scoped methods fail with `conflict` until the connection attaches. 
 request whose payload names a `session_id` (except `session.attach`, `.attach_all`,
 `.bootstrap`, `.detach`, `.list`, `.create`, `client.list`, and `client.perform`), the SDK calls
 `session.attach` once per session per connection, sharing concurrent attaches and retrying after
-a failed one. Explicit `sessions.attach`, `.detach`, `.attachAll`, and `.bootstrap` calls are
+a failed or interrupted one. Explicit `sessions.attach`, `.detach`, `.attachAll`, and `.bootstrap` calls are
 recorded so the automatic tracking stays consistent.
 
 **Detach decision:** the SDK never detaches on its own. Attachments are cheap, belong to the

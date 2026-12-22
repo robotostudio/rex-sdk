@@ -89,22 +89,34 @@ export const makeRexAttachments = Effect.gen(function* () {
     }
   };
 
-  const ensureAttached = Effect.fn("RexAttachments.ensureAttached")(function* (
-    sessionId: SessionId,
-  ) {
-    const connection = yield* control.connection;
-    sync(connection);
-    const existing = attached.get(sessionId);
-    if (existing !== undefined) return yield* Deferred.await(existing);
-    const deferred = Deferred.makeUnsafe<void, RexRequestError>();
-    attached.set(sessionId, deferred);
-    const exit = yield* Effect.exit(
-      Effect.asVoid(control.request("session.attach", { session_id: sessionId })),
-    );
-    if (Exit.isFailure(exit)) attached.delete(sessionId);
-    yield* Deferred.done(deferred, exit);
-    return yield* exit;
-  });
+  /**
+   * Only the waits can be interrupted. An interrupted attach still completes its deferred, or every
+   * later call on the session would wait for it forever. The calls that shared it then attach
+   * themselves, because nothing interrupted them.
+   */
+  const ensureAttached: IRexAttachments["ensureAttached"] = Effect.fn(
+    "RexAttachments.ensureAttached",
+  )((sessionId) =>
+    Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function* () {
+        const connection = yield* restore(control.connection);
+        sync(connection);
+        const existing = attached.get(sessionId);
+        if (existing) return yield* restore(Deferred.await(existing));
+        const deferred = Deferred.makeUnsafe<void, RexRequestError>();
+        attached.set(sessionId, deferred);
+        const exit = yield* Effect.exit(
+          restore(Effect.asVoid(control.request("session.attach", { session_id: sessionId }))),
+        );
+        if (Exit.isFailure(exit)) attached.delete(sessionId);
+        yield* Deferred.completeWith(
+          deferred,
+          Exit.hasInterrupts(exit) ? ensureAttached(sessionId) : exit,
+        );
+        return yield* exit;
+      }),
+    ),
+  );
 
   const ensureAttachedToAll = Effect.fn("RexAttachments.ensureAttachedToAll")(function* (
     scope: RexEventScope,
