@@ -15,6 +15,8 @@
  *   values and tells clients to tolerate unknown ones.
  * - Inputs (method arguments, block method arguments, flavor options) keep plain optional keys,
  *   strict enum literals, and numeric bounds, accept only finite numbers, and never send `null`.
+ * - A value of several types, or a `const`, keeps each alternative; the `null` one is left out, as
+ *   the field around it already says whether `null` is allowed.
  * - A result's array of nullable arrays decodes each `null` to an empty array, as Go writes a
  *   nil inner slice as `null`.
  * - Fields named for an ID kind (`session_id`, `block_ids`, …) use the branded ID schemas. A
@@ -32,6 +34,7 @@ interface JsonSchemaNode {
   readonly items?: JsonSchemaNode;
   readonly additionalProperties?: boolean | JsonSchemaNode;
   readonly enum?: ReadonlyArray<string>;
+  readonly const?: Schema.Json;
   readonly minimum?: number;
   readonly maximum?: number;
   readonly minItems?: number;
@@ -60,6 +63,7 @@ const JsonSchemaNode: Schema.Codec<JsonSchemaNode> = Schema.Struct({
     ]),
   ),
   enum: Schema.optionalKey(Schema.Array(Schema.String)),
+  const: Schema.optionalKey(Schema.Json),
   minimum: Schema.optionalKey(Schema.Number),
   maximum: Schema.optionalKey(Schema.Number),
   minItems: Schema.optionalKey(Schema.Number),
@@ -216,12 +220,27 @@ function valueSchema(
       : `Schema.suspend((): Schema.Codec<${reference}, ${reference}Encoded> => ${reference})`;
   }
   if (node.anyOf !== undefined) {
-    const members = node.anyOf.map((member) => valueSchema(member, context, fieldName, indent));
+    const members = node.anyOf
+      .filter((member) => member.type !== "null")
+      .map((member) => valueSchema(member, context, fieldName, indent));
     return `Schema.Union([${members.join(", ")}])`;
   }
-  const types = typesOf(node).filter((type) => type !== "null");
-  const [type] = types;
-  if (types.length !== 1 || type === undefined) return "Schema.Json";
+  if (node.const !== undefined) return `Schema.Literal(${JSON.stringify(node.const)})`;
+  const members = typesOf(node)
+    .filter((type) => type !== "null")
+    .map((type) => schemaOfType(type, node, context, fieldName, indent));
+  if (members.length > 1) return `Schema.Union([${members.join(", ")}])`;
+  return members[0] ?? "Schema.Json";
+}
+
+/** Effect Schema expression for one of the types a value may have. */
+function schemaOfType(
+  type: string,
+  node: JsonSchemaNode,
+  context: GenerationContext,
+  fieldName: string | undefined,
+  indent: string,
+): string {
   switch (type) {
     case "string": {
       const brand = brandForField(fieldName);

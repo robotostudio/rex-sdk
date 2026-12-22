@@ -167,6 +167,26 @@ describe("input validation", () => {
       }),
     ));
 
+  test("sessions.create sends every argument beside its windows", () =>
+    runRexSdkTest((server) =>
+      Effect.gen(function* () {
+        server.handle("session.create", () =>
+          Effect.succeed({ session_id: sessionId, initial_windows: [] }),
+        );
+        const rex = yield* RexSdk;
+        yield* rex.sessions.create({
+          label: "project",
+          idempotencyKey: "create-1",
+          initialWindows: [{ windowLabel: "Code" }],
+        });
+        expect(server.requestsFor("session.create")[0]?.payload).toEqual({
+          label: "project",
+          idempotency_key: "create-1",
+          initial_windows: [{ window_label: "Code" }],
+        });
+      }),
+    ));
+
   test("splitBeside maps CLI placements and the new blocks' share onto direction, side, and ratio", () =>
     runRexSdkTest((server) =>
       Effect.gen(function* () {
@@ -696,6 +716,28 @@ function renderItems(items: ReadonlyArray<RexTerminalStreamItem>) {
     item._tag === "Output" ? decoder.decode(item.bytes) : item.message.type,
   );
 }
+
+describe("pairing", () => {
+  const paired = { link: "rex://pair?t=test", pairing: { state: "on" } };
+
+  test("open outlasts the request timeout, because the server may take 30 seconds", () =>
+    runRexSdkTest(
+      (server) =>
+        Effect.gen(function* () {
+          server.handle("server.pairing.open", () =>
+            Effect.delay(Effect.succeed(paired), "200 millis"),
+          );
+          const rex = yield* RexSdk;
+          const opened = yield* rex.server.pairing.open({});
+          expect(opened.link).toBe(paired.link);
+          const impatient = yield* Effect.exit(
+            rex.server.pairing.open({}, { timeout: "50 millis" }),
+          );
+          expect(failureTags(impatient)).toEqual(["RexRequestTimeout"]);
+        }),
+      { config: { requestTimeout: "50 millis" } },
+    ));
+});
 
 describe("data tickets", () => {
   test("bootstrap never requests or returns data tickets, even for a widened input", () =>

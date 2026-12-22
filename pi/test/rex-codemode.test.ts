@@ -150,6 +150,11 @@ const unreachedMethods = new Set([
   "session.detach",
   "session.attach_all",
   "session.bootstrap",
+  "server.pairing.open",
+  "server.pairing.confirm",
+  "com.superlogical.fs.download_begin",
+  "com.superlogical.fs.upload_begin",
+  "com.superlogical.terminal.program_resume_records",
   "com.superlogical.onboarding.set_step",
   "com.superlogical.onboarding.state",
 ]);
@@ -184,6 +189,7 @@ function handleEverything(server: IRexTestServer) {
     server.handle(method, () => Effect.succeed(concrete(example)));
   }
   server.handle("block.method", () => Effect.succeed({ generation: 1 }));
+  server.handle("focus_history.reverse", () => Effect.succeed({ reversed: false }));
   server.handle("session.attach", () =>
     Effect.succeed({
       client_id: `client:${uuid}`,

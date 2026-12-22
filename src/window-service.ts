@@ -33,6 +33,8 @@ export interface IWindowService {
   readonly focusPrevious: RexMethodOperation<"session.focus_previous_window">;
   /** `session.move_window`: moves a window in the session's window order. */
   readonly move: RexMethodOperation<"session.move_window">;
+  /** `session.transfer_window`: moves a window, with its blocks still running, to another session. */
+  readonly transfer: RexMethodOperation<"session.transfer_window">;
   /** `session.set_window_label`: sets a window's label; an empty label restores the default. */
   readonly setLabel: RexMethodOperation<"session.set_window_label">;
   /** `session.new_window`: creates a window and its blocks; it becomes active unless `focus` is false. */
@@ -79,6 +81,7 @@ export const makeWindowService = Effect.gen(function* () {
     focusNext: rexMethodOperation(control, attachments, "session.focus_next_window"),
     focusPrevious: rexMethodOperation(control, attachments, "session.focus_previous_window"),
     move: rexMethodOperation(control, attachments, "session.move_window"),
+    transfer: rexMethodOperation(control, attachments, "session.transfer_window"),
     setLabel: rexMethodOperation(control, attachments, "session.set_window_label"),
   });
 });

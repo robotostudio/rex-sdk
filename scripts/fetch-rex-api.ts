@@ -52,6 +52,9 @@ function getRexHttp(config: IRexConfig, path: string): Effect.Effect<string, Rex
   });
 }
 
+/** Stands in for the fetched server's own `host_id`, which identifies its machine and account. */
+const EXAMPLE_HOST_ID = "0e9d6c1f-4a3b-4a52-9c85-2f6d3f6f2f10";
+
 const ApiRevision = Schema.Struct({ api_revision: Schema.Int });
 const decodeApiRevision = Schema.decodeUnknownEffect(ApiRevision);
 const decodeJsonText = Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Json));
@@ -74,7 +77,10 @@ const fetchRexApi = Effect.gen(function* () {
   );
   yield* fileSystem.writeFileString(
     join(root, "schema/rex-block-creators.json"),
-    `${JSON.stringify(creators.payload, null, 2)}\n`,
+    `${JSON.stringify(creators.payload, null, 2)}\n`.replace(
+      /"host_id": "[^"]*"/g,
+      `"host_id": "${EXAMPLE_HOST_ID}"`,
+    ),
   );
   yield* fileSystem.writeFileString(
     join(root, `docs/research/rex-api-revision-${revision}.md`),

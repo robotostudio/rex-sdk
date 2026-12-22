@@ -527,7 +527,8 @@ export const rexToolOperations: readonly RexToolOperation[] = [
     name: "server_status",
     method: "server.status",
     readOnly: true,
-    description: "The server's identity, session count, configuration, and Tailscale status.",
+    description:
+      "The server's identity, session count, configuration, and Tailscale and pairing status.",
     run: (rex, options) => rex.server.status(options),
   }),
   noInputMethod({
@@ -596,6 +597,25 @@ export const rexToolOperations: readonly RexToolOperation[] = [
     method: "server.tailscale.rename",
     description: "Change the server's Tailscale device name without signing in again.",
     run: (rex, input, options) => rex.server.tailscale.rename(input, options),
+  }),
+  method({
+    name: "server_pairing_reject",
+    method: "server.pairing.reject",
+    description: "Turn away the device that asked to pair; its deviceId is in rex_server_status.",
+    run: (rex, input, options) => rex.server.pairing.reject(input, options),
+  }),
+  noInputMethod({
+    name: "server_pairing_close",
+    method: "server.pairing.close",
+    description: "Stop new devices from asking to pair; paired devices stay paired.",
+    run: (rex, options) => rex.server.pairing.close(options),
+  }),
+  method({
+    name: "server_pairing_remove",
+    method: "server.pairing.remove",
+    destructive: true,
+    description: "Unpair a device, closing its connections; its id is in rex_server_status.",
+    run: (rex, input, options) => rex.server.pairing.remove(input, options),
   }),
   method({
     name: "server_apple_grantFileAccess",
@@ -716,6 +736,12 @@ export const rexToolOperations: readonly RexToolOperation[] = [
     run: (rex, input, options) => rex.windows.move(input, options),
   }),
   method({
+    name: "windows_transfer",
+    method: "session.transfer_window",
+    description: "Move a window, with its blocks still running, to another session.",
+    run: (rex, input, options) => rex.windows.transfer(input, options),
+  }),
+  method({
     name: "windows_setLabel",
     method: "session.set_window_label",
     description: "Set a window's label; an empty label restores the default.",
@@ -792,6 +818,12 @@ export const rexToolOperations: readonly RexToolOperation[] = [
     method: "session.focus_previous_pane",
     description: "Move focus to the previous block in the active window.",
     run: (rex, input, options) => rex.blocks.focusPrevious(input, options),
+  }),
+  method({
+    name: "blocks_focusBack",
+    method: "focus_history.reverse",
+    description: "Move focus back to a block this user focused before, in any session.",
+    run: (rex, input, options) => rex.blocks.focusBack(input, options),
   }),
   method({
     name: "blocks_resize",
@@ -896,6 +928,13 @@ export const rexToolOperations: readonly RexToolOperation[] = [
     description:
       "Type text into a terminal as if the user typed it, escape sequences included (\\r is Return, \\u0003 is Ctrl+C); returns once queued.",
     run: (rex, target, args, options) => rex.terminals.write(target, args, options),
+  }),
+  blockMethod({
+    name: "terminals_input",
+    method: "com.superlogical.terminal.input",
+    description:
+      "Send text, pastes, and key presses to a terminal in one write; a paste part followed by an enter key part submits the text in any program.",
+    run: (rex, target, args, options) => rex.terminals.input(target, args, options),
   }),
   blockMethod({
     name: "terminals_format",
@@ -1060,7 +1099,7 @@ export const rexToolOperations: readonly RexToolOperation[] = [
   operation({
     name: "tunnels_createDial",
     description:
-      "Create a detached tunnel block that connects to a fixed host and port; place it with rex_blocks_move.",
+      "Create a detached tunnel block that connects to a fixed host and port, or a Unix socket; place it with rex_blocks_move.",
     fields: {
       sessionId: SessionId,
       label: Schema.optionalKey(Schema.String),
@@ -1072,7 +1111,7 @@ export const rexToolOperations: readonly RexToolOperation[] = [
   operation({
     name: "tunnels_createListen",
     description:
-      "Create a detached tunnel block that accepts connections on an address and port; place it with rex_blocks_move.",
+      "Create a detached tunnel block that accepts connections on an address and port, or a Unix socket; place it with rex_blocks_move.",
     fields: {
       sessionId: SessionId,
       label: Schema.optionalKey(Schema.String),
@@ -1141,6 +1180,13 @@ export const rexToolOperations: readonly RexToolOperation[] = [
     description:
       "Ask another client, such as Rex.app, to perform one of its actions and wait for its answer.",
     run: (rex, input, options) => rex.clients.perform(input, options),
+  }),
+  noInputMethod({
+    name: "clients_undoClose",
+    method: "client.undo_close",
+    description:
+      "Reopen the pane, window, or session this client closed last, if that close set undoableForSecs.",
+    run: (rex, options) => rex.clients.undoClose(options),
   }),
   method({
     name: "clients_reply",
@@ -1235,6 +1281,8 @@ export const rexToolOperations: readonly RexToolOperation[] = [
  * caller-owned scope, manage the connection itself, or are covered by a tool above.
  */
 export const rexToolExclusions: Readonly<Record<string, string>> = {
+  "server.pairing.open": "returns a one-time pairing link, which must not be logged",
+  "server.pairing.confirm": "a person must compare the device's code first",
   "sessions.attach": "the SDK attaches automatically for every session-scoped call",
   "sessions.detach": "the SDK manages this connection's attachments",
   "sessions.attachAll": "the SDK manages this connection's attachments; use rex_events_waitFor",
@@ -1245,6 +1293,7 @@ export const rexToolExclusions: Readonly<Record<string, string>> = {
   "terminals.watch": "a stream; use rex_terminals_waitForOutput",
   "terminals.download": "a scoped byte stream; use rex_terminals_readFile",
   "terminals.downloadToFile": "needs a local file system service; use rex_terminals_readFile",
+  "terminals.programResumeRecords": "its commands and variables can hold secrets",
   "tunnels.openStream": "a scoped byte stream",
   "tunnels.connections": "a stream",
   "tunnels.forwardLocal": "a forward lives only as long as its scope",
