@@ -43,9 +43,10 @@ interface JsonSchemaNode {
   readonly $anchor?: string;
   readonly anyOf?: ReadonlyArray<JsonSchemaNode>;
   readonly format?: string;
+  readonly default?: Schema.Json;
 }
 
-const JsonSchemaNode: Schema.Codec<JsonSchemaNode> = Schema.Struct({
+const jsonSchemaKeywords = Schema.Struct({
   type: Schema.optionalKey(Schema.Union([Schema.String, Schema.Array(Schema.String)])),
   description: Schema.optionalKey(Schema.String),
   properties: Schema.optionalKey(
@@ -74,7 +75,20 @@ const JsonSchemaNode: Schema.Codec<JsonSchemaNode> = Schema.Struct({
     Schema.Array(Schema.suspend((): Schema.Codec<JsonSchemaNode> => JsonSchemaNode)),
   ),
   format: Schema.optionalKey(Schema.String),
+  default: Schema.optionalKey(Schema.Json),
 });
+
+/** Fails on any other keyword: a codec that ignored one would accept what the server refuses. */
+const JsonSchemaNode: Schema.Codec<JsonSchemaNode> = Schema.StructWithRest(jsonSchemaKeywords, [
+  Schema.Record(Schema.String, Schema.Unknown),
+]).check(
+  Schema.makeFilter((node) => {
+    const unknown = Object.keys(node).filter((key) => !(key in jsonSchemaKeywords.fields));
+    return unknown.length === 0
+      ? undefined
+      : `The generator does not know the JSON Schema keyword ${unknown.map((key) => JSON.stringify(key)).join(", ")}. Add it to jsonSchemaKeywords, and to the codec it changes.`;
+  }),
+);
 
 const RexApiMethod = Schema.Struct({
   name: Schema.String,

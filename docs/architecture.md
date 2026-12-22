@@ -52,6 +52,7 @@ namespace. Each service also exports `make*`, `*LayerWithoutDependencies`, and `
 - Fields named for an ID kind (`session_id`, `block_ids`, `anchor_id`, …) use branded IDs from
   `rex-domain.ts`. The server's schema marks every ID nullable; a **required** ID decodes as the
   ID itself, and a `null` there is a contract violation (`RexInvalidResponse`).
+- A JSON Schema keyword the generator does not know fails it, so a new constraint is never dropped.
 - `$anchor` recursion (`view-layout-node`) becomes a named recursive codec; `anyOf` becomes a
   union; fixed-length arrays become tuples.
 - Layouts are untyped in the server schema, so `rex-layout.ts` owns them (`rexLayout.terminal`,
