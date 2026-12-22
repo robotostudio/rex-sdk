@@ -109,7 +109,8 @@ export const makeServerService = Effect.gen(function* () {
       rename: rexMethodOperation(control, attachments, "server.tailscale.rename"),
     },
     pairing: {
-      open: (input, options) => openPairing(input, { timeout: "35 seconds", ...options }),
+      open: (input, options) =>
+        openPairing(input, { ...options, timeout: options?.timeout ?? "35 seconds" }),
       confirm: rexMethodOperation(control, attachments, "server.pairing.confirm"),
       reject: rexMethodOperation(control, attachments, "server.pairing.reject"),
       close: rexNoInputOperation(control, attachments, "server.pairing.close"),

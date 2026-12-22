@@ -255,6 +255,7 @@ describe("input validation", () => {
           ratio: 0.25,
           layout: rexLayout.terminal({ command: ["top"], label: "Monitor" }),
           focus: true,
+          idempotencyKey: "split-1",
         });
         expect(server.requestsFor("session.new_split").map((request) => request.payload)).toEqual([
           {
@@ -279,6 +280,7 @@ describe("input validation", () => {
             },
             ratio: 0.25,
             focus: true,
+            idempotency_key: "split-1",
           },
         ]);
       }),
@@ -772,6 +774,7 @@ describe("pairing", () => {
           const rex = yield* RexSdk;
           const opened = yield* rex.server.pairing.open({});
           expect(opened.link).toBe(paired.link);
+          yield* rex.server.pairing.open({}, { timeout: undefined });
           const impatient = yield* Effect.exit(
             rex.server.pairing.open({}, { timeout: "50 millis" }),
           );
@@ -838,11 +841,13 @@ describe("tunnels", () => {
           sessionId,
           label: "db",
           options: { host: "127.0.0.1", port: 5432, clientAddress: "127.0.0.1:15432" },
+          idempotencyKey: "dial-1",
         });
         expect(dial.blockId).toBe(blockId);
         yield* rex.tunnels.createListen({
           sessionId,
           options: { port: 0, clientTarget: "web:80" },
+          idempotencyKey: "listen-1",
         });
         expect(server.requestsFor("session.new_block").map((request) => request.payload)).toEqual([
           {
@@ -850,11 +855,13 @@ describe("tunnels", () => {
             flavor: "com.superlogical.tunnel.dial",
             options: { host: "127.0.0.1", port: 5432, client_address: "127.0.0.1:15432" },
             label: "db",
+            idempotency_key: "dial-1",
           },
           {
             session_id: sessionId,
             flavor: "com.superlogical.tunnel.listen",
             options: { port: 0, client_target: "web:80" },
+            idempotency_key: "listen-1",
           },
         ]);
       }),

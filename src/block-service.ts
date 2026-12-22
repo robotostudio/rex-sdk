@@ -38,6 +38,8 @@ export interface RexSplitBesideInput {
   readonly layout?: RexLayoutNode;
   /** Whether to focus the first new block; defaults to false. */
   readonly focus?: boolean;
+  /** A key of up to 128 bytes that makes the call safe to retry; a repeat creates nothing. */
+  readonly idempotencyKey?: string;
 }
 
 const splitPlacements = {
@@ -138,21 +140,15 @@ export const makeBlockService = Effect.gen(function* () {
   });
   return BlockService.of({
     split,
-    splitBeside: (input, options) => {
-      const placement = splitPlacements[input.placement];
-      const newShare = input.ratio;
+    splitBeside: ({ placement, ratio: newShare, layout, ...rest }, options) => {
+      const { direction, side } = splitPlacements[placement];
       return split(
         {
-          sessionId: input.sessionId,
-          ...(input.anchorId === undefined ? {} : { anchorId: input.anchorId }),
-          ...(input.windowId === undefined ? {} : { windowId: input.windowId }),
-          direction: placement.direction,
-          side: placement.side,
-          layout: input.layout ?? rexLayout.terminal(),
-          ...(newShare === undefined
-            ? {}
-            : { ratio: placement.side === "before" ? newShare : 1 - newShare }),
-          ...(input.focus === undefined ? {} : { focus: input.focus }),
+          ...rest,
+          direction,
+          side,
+          layout: layout ?? rexLayout.terminal(),
+          ...(newShare === undefined ? {} : { ratio: side === "before" ? newShare : 1 - newShare }),
         },
         options,
       );
