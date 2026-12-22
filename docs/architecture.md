@@ -139,7 +139,8 @@ fail with `RexDataStreamFailed`; a REJECT fails with `RexDataRejected` and its r
 separates program output from
 `ESC _ rex1;<nonce>;<json> ESC \` messages across chunk boundaries; sequences with another nonce
 stay in the output. After a drop (1006 or keepalive timeout) the stream resumes with RESUME and
-the exact count of bytes received, up to 3 times.
+the exact count of bytes received, up to 3 times. The fiber that reads a connection owns it, so a
+closed stream never resumes.
 
 ### Byte streams (`rex-bytes-stream.ts`)
 

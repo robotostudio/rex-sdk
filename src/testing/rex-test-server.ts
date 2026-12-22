@@ -105,6 +105,8 @@ export interface RexTestServerDataStream {
   readonly closeWith?: { readonly code: number; readonly reason: string } | undefined;
   /** REJECT reason to answer the HELLO with instead of a WELCOME. */
   readonly rejectWith?: number | undefined;
+  /** Take the HELLO and never answer it. */
+  readonly withholdWelcome?: boolean | undefined;
 }
 
 /**
@@ -175,6 +177,8 @@ export interface IRexTestServer {
   readonly serveData: (stream: RexTestServerDataStream) => void;
   /** Data handshakes received, as raw bytes, in arrival order. */
   readonly dataHandshakes: () => ReadonlyArray<Uint8Array>;
+  /** How many data connections are open, answered or not. */
+  readonly dataConnectionCount: () => number;
   /** Sends more bytes on every open data connection of a block. */
   readonly sendData: (blockId: string, chunk: Uint8Array) => void;
   /** Closes every open data connection of a block. */
@@ -450,6 +454,7 @@ export function startRexTestServer(options: RexTestServerOptions = {}) {
             const state = issued === undefined ? undefined : dataStreams.get(issued.blockId);
             if (state === undefined) return reject(0x01);
             if (state.stream.rejectWith !== undefined) return reject(state.stream.rejectWith);
+            if (state.stream.withholdWelcome) return;
             // Rex allows one data connection per client and block: a second is `already_connected`.
             if (state.sockets.size > 0) return reject(0x02);
             state.sent.length = 0;
@@ -538,6 +543,7 @@ export function startRexTestServer(options: RexTestServerOptions = {}) {
           });
         },
         dataHandshakes: () => [...dataHandshakes],
+        dataConnectionCount: () => dataServer.clients.size,
         sendData: (blockId, chunk) => {
           const state = dataStreams.get(blockId);
           if (state === undefined) return;
