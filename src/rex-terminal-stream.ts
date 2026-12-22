@@ -16,7 +16,7 @@
  *
  * @since 0.1.0
  */
-import { Effect, Exit, Option, Queue, Schema, Scope, Stream } from "effect";
+import { Effect, Option, Queue, Schema, Scope, Stream } from "effect";
 import type { Socket } from "effect/socket";
 import { DataConnectResult } from "./generated/rex-wire-schemas.ts";
 import type { IRexAttachments } from "./rex-attachments.ts";
@@ -323,44 +323,43 @@ export function openRexTerminalStream(
       const ticket = yield* decodeRexResult("data.connect", DataConnectResult, response.payload);
       const hello = yield* rexDataHelloFromTicket("data.connect", ticket.ticket);
 
-      let scope = yield* Scope.make();
-      let connection = yield* connect(hello, scope);
-      const parser = makeRexTerminalStreamParser(connection.nonce);
+      let parser: RexTerminalStreamParser | undefined;
       let receivedBytes = 0n;
-      let resumes = 0;
-      let frames: ReadonlyArray<string | Uint8Array> = connection.leftover;
 
-      yield* Effect.addFinalizer(() => Scope.close(scope, Exit.void));
+      /**
+       * Reads one connection until it ends, and returns why. The connection belongs to this fiber
+       * and not to the stream's scope: closing the stream then stops the read before the socket
+       * closes. A read that sees its own socket close takes it for a drop, and resumes.
+       */
+      const readConnection = (handshake: Uint8Array) =>
+        Effect.scoped(
+          Effect.gen(function* () {
+            const connection = yield* connect(handshake, yield* Effect.scope);
+            parser ??= makeRexTerminalStreamParser(connection.nonce);
+            let frames: ReadonlyArray<string | Uint8Array> = connection.leftover;
+            while (true) {
+              for (const frame of frames) {
+                if (typeof frame === "string") continue;
+                receivedBytes += BigInt(frame.length);
+                for (const item of parser.push(frame)) yield* Queue.offer(queue, item);
+              }
+              const next = yield* Effect.result(connection.reader.pull);
+              if (next._tag === "Failure") {
+                return { error: next.failure, reconnectToken: connection.reconnectToken };
+              }
+              frames = next.success;
+            }
+          }),
+        );
 
-      while (true) {
-        for (const frame of frames) {
-          if (typeof frame === "string") continue;
-          receivedBytes += BigInt(frame.length);
-          for (const item of parser.push(frame)) yield* Queue.offer(queue, item);
-        }
-        const next = yield* Effect.result(connection.reader.pull);
-        if (next._tag === "Success") {
-          frames = next.success;
-          continue;
-        }
-        const error = next.failure;
-        if (isResumable(error) && resumes < maxResumes) {
-          resumes += 1;
-          yield* Scope.close(scope, Exit.void);
-          scope = yield* Scope.make();
-          connection = yield* connect(
-            encodeRexDataResume(connection.reconnectToken, receivedBytes),
-            scope,
-          );
-          frames = connection.leftover;
-          continue;
-        }
-        for (const item of parser.flush()) yield* Queue.offer(queue, item);
-        const failure = rexDataCloseFailure(config, target.blockId, error);
-        if (failure !== undefined) return yield* Effect.fail(failure);
-        yield* Queue.end(queue);
-        return;
+      let ended = yield* readConnection(hello);
+      for (let resumes = 0; resumes < maxResumes && isResumable(ended.error); resumes += 1) {
+        ended = yield* readConnection(encodeRexDataResume(ended.reconnectToken, receivedBytes));
       }
+      for (const item of parser?.flush() ?? []) yield* Queue.offer(queue, item);
+      const failure = rexDataCloseFailure(config, target.blockId, ended.error);
+      if (failure) return yield* Effect.fail(failure);
+      yield* Queue.end(queue);
     }),
   );
 }

@@ -494,6 +494,40 @@ describe("waitForOutput", () => {
     ));
 });
 
+describe("a wait's data connection", () => {
+  test("closes when the wait finishes, and does not resume", () =>
+    runRexSdkTest((server) =>
+      Effect.gen(function* () {
+        startRexTestTerminal(server, target, { content: "$ ready" });
+        const rex = yield* RexSdk;
+        for (let wait = 0; wait < 5; wait += 1) {
+          yield* rex.terminals.waitForOutput(target, "ready", { timeout: "2 seconds" });
+        }
+        yield* Effect.sleep("100 millis");
+        expect(server.dataHandshakes().map((handshake) => handshake[0])).toEqual([1, 1, 1, 1, 1]);
+        expect(server.dataConnectionCount()).toBe(0);
+      }),
+    ));
+
+  test("closes when the wait times out before the server's WELCOME, so the next wait can open one", () =>
+    runRexSdkTest((server) =>
+      Effect.gen(function* () {
+        startRexTestTerminal(server, target, { content: "$ ready" });
+        server.serveData({ ...target, nonce: 7n, chunks: [], withholdWelcome: true });
+        const rex = yield* RexSdk;
+        const exit = yield* Effect.exit(
+          rex.terminals.waitForOutput(target, "ready", { timeout: "100 millis" }),
+        );
+        expect(failureTags(exit)).toEqual(["RexRequestTimeout"]);
+        expect(server.dataHandshakes().length).toBe(1);
+        yield* Effect.sleep("100 millis");
+        expect(server.dataConnectionCount()).toBe(0);
+        startRexTestTerminal(server, target, { content: "$ ready" });
+        yield* rex.terminals.waitForOutput(target, "ready", { timeout: "2 seconds" });
+      }),
+    ));
+});
+
 describe("waitForQuiet", () => {
   test("returns once the program writes nothing for quietFor", () =>
     runRexSdkTest((server) =>

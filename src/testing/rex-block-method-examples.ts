@@ -16,6 +16,10 @@ export const rexBlockMethodExamples = {
     args: { data: "ls\r" },
     result: { bytes_written: 3 },
   },
+  "com.superlogical.terminal.input": {
+    args: { parts: [{ paste: "echo hello" }, { key: "enter" }] },
+    result: { bytes_written: 11 },
+  },
   "com.superlogical.terminal.format": {
     args: { trim: true },
     result: { content: "$ ls" },
@@ -102,6 +106,19 @@ export const rexBlockMethodExamples = {
     args: {},
     result: {
       records: [{ id: "agent", state: "working", updated_at: updatedAt }],
+    },
+  },
+  "com.superlogical.terminal.program_resume_records": {
+    args: {},
+    result: {
+      records: [
+        {
+          owner: { pid: 42, name: "claude" },
+          program: "claude",
+          reported_at: updatedAt,
+          command: ["claude", "--resume"],
+        },
+      ],
     },
   },
   "com.superlogical.terminal.ports": {

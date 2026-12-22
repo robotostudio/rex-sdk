@@ -1,6 +1,6 @@
 {
   "name": "rex-sdk",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "private": true,
   "description": "Effect-native TypeScript SDK for the Rex server API.",
   "keywords": [
@@ -30,8 +30,9 @@
     "prepare": "vp config || true"
   },
   "dependencies": {
+    "@types/ws-node": "npm:@types/ws@^8.18.2",
     "effect": "4.1.0",
-    "ws": "^8.22.0"
+    "ws-node": "npm:ws@^8.22.0"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "1.6.0",
@@ -40,8 +41,8 @@
     "@effect/ai-typesafe": "4.1.0",
     "@effect/platform-node": "4.1.0",
     "@types/node": "^26.6.5",
-    "@types/ws": "^8.18.2",
     "ajv": "^8.20.0",
+    "bun": "1.4.3",
     "traits": "^0.5.14",
     "typebox": "1.3.27",
     "typescript": "~7.0.2",
@@ -70,8 +71,8 @@
     ]
   },
   "rex": {
-    "apiRevision": 18,
-    "serverVersion": "0.1.0-preview.21",
-    "serverCommit": "202b1b3fc0219883112258a8d0f9f95e2d47daa9"
+    "apiRevision": 37,
+    "serverVersion": "1.0.2-preview.2",
+    "serverCommit": "08104eed97bddbe4dc9adcede1af02a925456d6f"
   }
 }

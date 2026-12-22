@@ -1,6 +1,10 @@
 import { Effect, Exit, Fiber, Layer, Queue } from "effect";
 import { describe, expect, test } from "vite-plus/test";
-import { rexConfigLayerFromOptions, type RexConfigOptions } from "./rex-config.ts";
+import {
+  REX_API_REVISION,
+  rexConfigLayerFromOptions,
+  type RexConfigOptions,
+} from "./rex-config.ts";
 import { RexControl, rexControlLayerWithoutDependencies } from "./rex-control.ts";
 import {
   rexTestServerError,
@@ -41,7 +45,7 @@ const versionResult = (rexVersion: string) => ({
   commit: "0000000",
   built_at: "2026-10-26T20:48:00Z",
   dirty: false,
-  api_revision: 18,
+  api_revision: REX_API_REVISION,
 });
 
 const exitTag = <A, E extends { readonly _tag: string }>(exit: Exit.Exit<A, E>) =>
@@ -50,20 +54,20 @@ const exitTag = <A, E extends { readonly _tag: string }>(exit: Exit.Exit<A, E>) 
     : ["Success"];
 
 describe("RexControl", () => {
-  test("says hello with API revision 18 and the configured identity", () =>
+  test("says hello with the SDK's API revision and the configured identity", () =>
     runControlTest((server) =>
       Effect.gen(function* () {
         const control = yield* RexControl;
         const info = yield* control.connection;
-        expect(info.apiRevision).toBe(18);
+        expect(info.apiRevision).toBe(REX_API_REVISION);
         expect(info.generation).toBe(1);
         expect(
           String(info.clientId.pipe((option) => (option._tag === "Some" ? option.value : ""))),
         ).toBe("client:test-1");
         expect(server.connections()[0]?.hello).toEqual({
           type: "hello",
-          api_revision: 18,
-          api_min_revision: 18,
+          api_revision: REX_API_REVISION,
+          api_min_revision: REX_API_REVISION,
           client: { kind: "agent", name: "rex-sdk-test", version: "0.0.0" },
         });
       }),

@@ -98,7 +98,9 @@ export interface RexCreateDialTunnelInput {
   readonly sessionId: SessionId;
   /** The tunnel block's label; defaults to the flavor's short name. */
   readonly label?: string;
-  /** The host and port to connect to, and where the owner listens, for display. */
+  /** A key of up to 128 bytes that makes the call safe to retry; a repeat creates nothing. */
+  readonly idempotencyKey?: string;
+  /** The host and port, or the Unix socket, to connect to, and where the owner listens, for display. */
   readonly options: TunnelDialOptions;
 }
 
@@ -113,7 +115,9 @@ export interface RexCreateListenTunnelInput {
   readonly sessionId: SessionId;
   /** The tunnel block's label; defaults to the flavor's short name. */
   readonly label?: string;
-  /** The address and port to listen on, and where the owner connects, for display. */
+  /** A key of up to 128 bytes that makes the call safe to retry; a repeat creates nothing. */
+  readonly idempotencyKey?: string;
+  /** The address and port, or the Unix socket, to listen on, and where the owner connects, for display. */
   readonly options: TunnelListenOptions;
 }
 
@@ -124,7 +128,7 @@ export interface RexCreateListenTunnelInput {
  * @since 0.1.0
  */
 export interface RexTunnelConnection {
-  /** The IP address and port the connection came from. */
+  /** The IP address and port the connection came from; empty for a connection to a Unix socket. */
   readonly peer: string;
   /**
    * Opens the connection's byte stream. Rex drops the connection if it isn't accepted within
@@ -387,12 +391,7 @@ export const makeTunnelService = Effect.gen(function* () {
         input.options,
       );
       return yield* newBlock(
-        {
-          sessionId: input.sessionId,
-          flavor: REX_TUNNEL_DIAL_FLAVOR,
-          options: encoded,
-          ...(input.label === undefined ? {} : { label: input.label }),
-        },
+        { ...input, flavor: REX_TUNNEL_DIAL_FLAVOR, options: encoded },
         options,
       );
     },
@@ -405,12 +404,7 @@ export const makeTunnelService = Effect.gen(function* () {
         input.options,
       );
       return yield* newBlock(
-        {
-          sessionId: input.sessionId,
-          flavor: REX_TUNNEL_LISTEN_FLAVOR,
-          options: encoded,
-          ...(input.label === undefined ? {} : { label: input.label }),
-        },
+        { ...input, flavor: REX_TUNNEL_LISTEN_FLAVOR, options: encoded },
         options,
       );
     },

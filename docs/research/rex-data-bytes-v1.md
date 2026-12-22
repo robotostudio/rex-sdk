@@ -1,6 +1,6 @@
 # `rex.data.bytes.v1` (observed contract)
 
-Rex's protocol guide (`rex-api-revision-18.md`) names this subprotocol but never defines it. This
+Rex's protocol guide (`rex-api-revision-37.md`) names this subprotocol but never defines it. This
 page is assembled from three sources and is **evidence, not a server snapshot**: recheck it on
 every Rex upgrade.
 

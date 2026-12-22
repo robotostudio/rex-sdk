@@ -18,7 +18,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import { Effect, Schema } from "effect";
-import { WebSocket, WebSocketServer, type RawData } from "ws";
+import { WebSocket, WebSocketServer, type RawData } from "ws-node";
+import { REX_API_REVISION } from "../rex-config.ts";
 import { rexWireValidators, rexWireViolation } from "./rex-wire-contract.ts";
 
 function rawDataBytes(data: RawData): Buffer {
@@ -104,6 +105,8 @@ export interface RexTestServerDataStream {
   readonly closeWith?: { readonly code: number; readonly reason: string } | undefined;
   /** REJECT reason to answer the HELLO with instead of a WELCOME. */
   readonly rejectWith?: number | undefined;
+  /** Take the HELLO and never answer it. */
+  readonly withholdWelcome?: boolean | undefined;
 }
 
 /**
@@ -136,7 +139,7 @@ export type RexTestServerBytesPeer = (connection: RexTestServerBytesConnection) 
 
 /** Options for the server's welcome. */
 export interface RexTestServerOptions {
-  /** API revision the server reports; defaults to 7. */
+  /** API revision the server reports; defaults to the one the SDK requires. */
   readonly apiRevision?: number | undefined;
   /** Close every control connection right after its hello with this code and reason. */
   readonly closeAfterHello?: { readonly code: number; readonly reason: string } | undefined;
@@ -174,6 +177,8 @@ export interface IRexTestServer {
   readonly serveData: (stream: RexTestServerDataStream) => void;
   /** Data handshakes received, as raw bytes, in arrival order. */
   readonly dataHandshakes: () => ReadonlyArray<Uint8Array>;
+  /** How many data connections are open, answered or not. */
+  readonly dataConnectionCount: () => number;
   /** Sends more bytes on every open data connection of a block. */
   readonly sendData: (blockId: string, chunk: Uint8Array) => void;
   /** Closes every open data connection of a block. */
@@ -337,7 +342,7 @@ export function startRexTestServer(options: RexTestServerOptions = {}) {
               ws.close(options.closeAfterHello.code, options.closeAfterHello.reason);
               return;
             }
-            const apiRevision = options.apiRevision ?? 18;
+            const apiRevision = options.apiRevision ?? REX_API_REVISION;
             const presented = decodeHelloToken(hello);
             const resumedFrom =
               options.resumeClients === true && presented !== undefined
@@ -449,6 +454,7 @@ export function startRexTestServer(options: RexTestServerOptions = {}) {
             const state = issued === undefined ? undefined : dataStreams.get(issued.blockId);
             if (state === undefined) return reject(0x01);
             if (state.stream.rejectWith !== undefined) return reject(state.stream.rejectWith);
+            if (state.stream.withholdWelcome) return;
             // Rex allows one data connection per client and block: a second is `already_connected`.
             if (state.sockets.size > 0) return reject(0x02);
             state.sent.length = 0;
@@ -537,6 +543,7 @@ export function startRexTestServer(options: RexTestServerOptions = {}) {
           });
         },
         dataHandshakes: () => [...dataHandshakes],
+        dataConnectionCount: () => dataServer.clients.size,
         sendData: (blockId, chunk) => {
           const state = dataStreams.get(blockId);
           if (state === undefined) return;

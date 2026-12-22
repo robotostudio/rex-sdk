@@ -38,6 +38,8 @@ export interface RexSplitBesideInput {
   readonly layout?: RexLayoutNode;
   /** Whether to focus the first new block; defaults to false. */
   readonly focus?: boolean;
+  /** A key of up to 128 bytes that makes the call safe to retry; a repeat creates nothing. */
+  readonly idempotencyKey?: string;
 }
 
 const splitPlacements = {
@@ -74,6 +76,8 @@ export interface IBlockService {
   readonly focusNext: RexMethodOperation<"session.focus_next_pane">;
   /** `session.focus_previous_pane`: moves focus to the previous block in the active window. */
   readonly focusPrevious: RexMethodOperation<"session.focus_previous_pane">;
+  /** `focus_history.reverse`: moves focus back to a block this user focused before, in any session. */
+  readonly focusBack: RexMethodOperation<"focus_history.reverse">;
   /** `session.resize_pane`: moves the border between two blocks to change their sizes. */
   readonly resize: RexMethodOperation<"session.resize_pane">;
   /** `session.set_block_label`: sets a block's label; an empty label restores the default. */
@@ -136,21 +140,15 @@ export const makeBlockService = Effect.gen(function* () {
   });
   return BlockService.of({
     split,
-    splitBeside: (input, options) => {
-      const placement = splitPlacements[input.placement];
-      const newShare = input.ratio;
+    splitBeside: ({ placement, ratio: newShare, layout, ...rest }, options) => {
+      const { direction, side } = splitPlacements[placement];
       return split(
         {
-          sessionId: input.sessionId,
-          ...(input.anchorId === undefined ? {} : { anchorId: input.anchorId }),
-          ...(input.windowId === undefined ? {} : { windowId: input.windowId }),
-          direction: placement.direction,
-          side: placement.side,
-          layout: input.layout ?? rexLayout.terminal(),
-          ...(newShare === undefined
-            ? {}
-            : { ratio: placement.side === "before" ? newShare : 1 - newShare }),
-          ...(input.focus === undefined ? {} : { focus: input.focus }),
+          ...rest,
+          direction,
+          side,
+          layout: layout ?? rexLayout.terminal(),
+          ...(newShare === undefined ? {} : { ratio: side === "before" ? newShare : 1 - newShare }),
         },
         options,
       );
@@ -165,6 +163,7 @@ export const makeBlockService = Effect.gen(function* () {
     focusDirection: rexMethodOperation(control, attachments, "session.focus_direction"),
     focusNext: rexMethodOperation(control, attachments, "session.focus_next_pane"),
     focusPrevious: rexMethodOperation(control, attachments, "session.focus_previous_pane"),
+    focusBack: rexMethodOperation(control, attachments, "focus_history.reverse"),
     resize: rexMethodOperation(control, attachments, "session.resize_pane"),
     setLabel: rexMethodOperation(control, attachments, "session.set_block_label"),
     own: rexMethodOperation(control, attachments, "session.own_block"),

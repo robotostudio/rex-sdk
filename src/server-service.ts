@@ -22,7 +22,7 @@ import {
  * @since 0.1.0
  */
 export interface IServerService {
-  /** `server.status`: the server's identity, session count, configuration, and Tailscale status. */
+  /** `server.status`: the server's identity, session count, configuration, and Tailscale and pairing status. */
   readonly status: RexNoInputOperation<"server.status">;
   /** `server.version`: the Rex version the server runs and how it was built. */
   readonly version: RexNoInputOperation<"server.version">;
@@ -46,6 +46,24 @@ export interface IServerService {
     readonly logout: RexNoInputOperation<"server.tailscale.logout">;
     /** `server.tailscale.rename`: changes the device name without signing in again. */
     readonly rename: RexMethodOperation<"server.tailscale.rename">;
+  };
+  /** Pairing, which lets devices reach the server without a tailnet. Works only over its local socket. */
+  readonly pairing: {
+    /**
+     * `server.pairing.open`: lets one new device ask to pair, and returns the link to show it.
+     *
+     * The link holds a one-time token, so don't log it. The server may take 30 seconds to come
+     * online, so this waits 35 seconds unless `timeout` says otherwise.
+     */
+    readonly open: RexMethodOperation<"server.pairing.open">;
+    /** `server.pairing.confirm`: pairs the device that asked, once a person has compared its code. */
+    readonly confirm: RexMethodOperation<"server.pairing.confirm">;
+    /** `server.pairing.reject`: turns away the device that asked to pair. */
+    readonly reject: RexMethodOperation<"server.pairing.reject">;
+    /** `server.pairing.close`: stops new devices from asking to pair; paired devices stay paired. */
+    readonly close: RexNoInputOperation<"server.pairing.close">;
+    /** `server.pairing.remove`: unpairs a device and closes its connections. */
+    readonly remove: RexMethodOperation<"server.pairing.remove">;
   };
   /** macOS privacy permissions of the server and the programs it runs. */
   readonly apple: {
@@ -75,6 +93,7 @@ export class ServerService extends Context.Service<ServerService, IServerService
 export const makeServerService = Effect.gen(function* () {
   const control = yield* RexControl;
   const attachments = yield* RexAttachments;
+  const openPairing = rexMethodOperation(control, attachments, "server.pairing.open");
   return ServerService.of({
     status: rexNoInputOperation(control, attachments, "server.status"),
     version: rexNoInputOperation(control, attachments, "server.version"),
@@ -88,6 +107,14 @@ export const makeServerService = Effect.gen(function* () {
       login: rexNoInputOperation(control, attachments, "server.tailscale.login"),
       logout: rexNoInputOperation(control, attachments, "server.tailscale.logout"),
       rename: rexMethodOperation(control, attachments, "server.tailscale.rename"),
+    },
+    pairing: {
+      open: (input, options) =>
+        openPairing(input, { ...options, timeout: options?.timeout ?? "35 seconds" }),
+      confirm: rexMethodOperation(control, attachments, "server.pairing.confirm"),
+      reject: rexMethodOperation(control, attachments, "server.pairing.reject"),
+      close: rexNoInputOperation(control, attachments, "server.pairing.close"),
+      remove: rexMethodOperation(control, attachments, "server.pairing.remove"),
     },
     apple: {
       grantFileAccess: rexMethodOperation(control, attachments, "server.apple.grant_file_access"),

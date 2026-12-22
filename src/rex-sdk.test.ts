@@ -130,6 +130,48 @@ describe("automatic attachment", () => {
       }),
     ));
 
+  test("a call interrupted during its attach leaves the session usable: the next call attaches", () =>
+    runRexSdkTest((server) =>
+      Effect.gen(function* () {
+        server.handle("session.attach", () => Effect.never);
+        server.handle("block.close", () => Effect.succeed({ block_id: blockId, revision: 2 }));
+        const rex = yield* RexSdk;
+        const interrupted = yield* rex.blocks
+          .close({ sessionId, blockId })
+          .pipe(Effect.timeoutOption("50 millis"));
+        expect(Option.isNone(interrupted)).toBe(true);
+        handleAttach(server);
+        yield* rex.blocks.close({ sessionId, blockId }).pipe(Effect.timeout("2 seconds"));
+        expect(server.requests().map((request) => request.method)).toEqual([
+          "session.attach",
+          "session.attach",
+          "block.close",
+        ]);
+      }),
+    ));
+
+  test("a call that waits for another call's attach attaches itself when that call is interrupted", () =>
+    runRexSdkTest((server) =>
+      Effect.gen(function* () {
+        server.handle("session.attach", () => Effect.never);
+        server.handle("session.view", () => Effect.succeed(view(1)));
+        const rex = yield* RexSdk;
+        const first = yield* Effect.forkScoped(rex.sessions.view({ sessionId }));
+        const waiting = yield* Effect.forkScoped(
+          Effect.all([rex.sessions.view({ sessionId }), rex.sessions.view({ sessionId })], {
+            concurrency: "unbounded",
+          }),
+        );
+        yield* Effect.sleep("50 millis");
+        expect(server.requestsFor("session.attach").length).toBe(1);
+        handleAttach(server);
+        yield* Fiber.interrupt(first);
+        const views = yield* Fiber.join(waiting).pipe(Effect.timeout("2 seconds"));
+        expect(views.map((result) => result.sessionId)).toEqual([sessionId, sessionId]);
+        expect(server.requestsFor("session.attach").length).toBe(2);
+      }),
+    ));
+
   test("an explicit attach counts, and an explicit detach makes the next call attach again", () =>
     runRexSdkTest((server) =>
       Effect.gen(function* () {
@@ -167,6 +209,26 @@ describe("input validation", () => {
       }),
     ));
 
+  test("sessions.create sends every argument beside its windows", () =>
+    runRexSdkTest((server) =>
+      Effect.gen(function* () {
+        server.handle("session.create", () =>
+          Effect.succeed({ session_id: sessionId, initial_windows: [] }),
+        );
+        const rex = yield* RexSdk;
+        yield* rex.sessions.create({
+          label: "project",
+          idempotencyKey: "create-1",
+          initialWindows: [{ windowLabel: "Code" }],
+        });
+        expect(server.requestsFor("session.create")[0]?.payload).toEqual({
+          label: "project",
+          idempotency_key: "create-1",
+          initial_windows: [{ window_label: "Code" }],
+        });
+      }),
+    ));
+
   test("splitBeside maps CLI placements and the new blocks' share onto direction, side, and ratio", () =>
     runRexSdkTest((server) =>
       Effect.gen(function* () {
@@ -193,6 +255,7 @@ describe("input validation", () => {
           ratio: 0.25,
           layout: rexLayout.terminal({ command: ["top"], label: "Monitor" }),
           focus: true,
+          idempotencyKey: "split-1",
         });
         expect(server.requestsFor("session.new_split").map((request) => request.payload)).toEqual([
           {
@@ -217,6 +280,7 @@ describe("input validation", () => {
             },
             ratio: 0.25,
             focus: true,
+            idempotency_key: "split-1",
           },
         ]);
       }),
@@ -697,6 +761,29 @@ function renderItems(items: ReadonlyArray<RexTerminalStreamItem>) {
   );
 }
 
+describe("pairing", () => {
+  const paired = { link: "rex://pair?t=test", pairing: { state: "on" } };
+
+  test("open outlasts the request timeout, because the server may take 30 seconds", () =>
+    runRexSdkTest(
+      (server) =>
+        Effect.gen(function* () {
+          server.handle("server.pairing.open", () =>
+            Effect.delay(Effect.succeed(paired), "200 millis"),
+          );
+          const rex = yield* RexSdk;
+          const opened = yield* rex.server.pairing.open({});
+          expect(opened.link).toBe(paired.link);
+          yield* rex.server.pairing.open({}, { timeout: undefined });
+          const impatient = yield* Effect.exit(
+            rex.server.pairing.open({}, { timeout: "50 millis" }),
+          );
+          expect(failureTags(impatient)).toEqual(["RexRequestTimeout"]);
+        }),
+      { config: { requestTimeout: "50 millis" } },
+    ));
+});
+
 describe("data tickets", () => {
   test("bootstrap never requests or returns data tickets, even for a widened input", () =>
     runRexSdkTest((server) =>
@@ -754,11 +841,13 @@ describe("tunnels", () => {
           sessionId,
           label: "db",
           options: { host: "127.0.0.1", port: 5432, clientAddress: "127.0.0.1:15432" },
+          idempotencyKey: "dial-1",
         });
         expect(dial.blockId).toBe(blockId);
         yield* rex.tunnels.createListen({
           sessionId,
           options: { port: 0, clientTarget: "web:80" },
+          idempotencyKey: "listen-1",
         });
         expect(server.requestsFor("session.new_block").map((request) => request.payload)).toEqual([
           {
@@ -766,11 +855,13 @@ describe("tunnels", () => {
             flavor: "com.superlogical.tunnel.dial",
             options: { host: "127.0.0.1", port: 5432, client_address: "127.0.0.1:15432" },
             label: "db",
+            idempotency_key: "dial-1",
           },
           {
             session_id: sessionId,
             flavor: "com.superlogical.tunnel.listen",
             options: { port: 0, client_target: "web:80" },
+            idempotency_key: "listen-1",
           },
         ]);
       }),

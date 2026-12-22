@@ -145,10 +145,11 @@ export const makeSessionService = Effect.gen(function* () {
     input: RexSessionCreateInput = {},
     options?: RexRequestOptions,
   ) {
+    const { initialWindows: windows, ...rest } = input;
     const initialWindows =
-      input.initialWindows === undefined
+      windows === undefined
         ? undefined
-        : yield* Effect.forEach(input.initialWindows, (window) =>
+        : yield* Effect.forEach(windows, (window) =>
             Effect.gen(function* () {
               const layout =
                 window.layout === undefined
@@ -162,8 +163,8 @@ export const makeSessionService = Effect.gen(function* () {
           );
     return yield* createSession(
       {
-        ...(input.label === undefined ? {} : { label: input.label }),
-        ...(initialWindows === undefined ? {} : { initialWindows }),
+        ...rest,
+        ...(initialWindows && { initialWindows }),
       },
       options,
     );
