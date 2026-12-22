@@ -139,8 +139,13 @@ export type RexTestServerBytesPeer = (connection: RexTestServerBytesConnection) 
 
 /** Options for the server's welcome. */
 export interface RexTestServerOptions {
-  /** API revision the server reports; defaults to the one the SDK requires. */
-  readonly apiRevision?: number | undefined;
+  /**
+   * Newest API revision the server speaks; defaults to the one the SDK requires. The server picks
+   * the newest one that the hello allows, or closes when there is none, as Rex does.
+   */
+  readonly newestApiRevision?: number | undefined;
+  /** Revision to name in the welcome whatever the hello asks for, which Rex never does. */
+  readonly forcedApiRevision?: number | undefined;
   /** Close every control connection right after its hello with this code and reason. */
   readonly closeAfterHello?: { readonly code: number; readonly reason: string } | undefined;
   /** Message limit announced in the welcome; defaults to 1 MiB. */
@@ -206,6 +211,9 @@ const ControlMessage = Schema.Struct({
   payload: Schema.optionalKey(Schema.Json),
 });
 const decodeControlMessage = Schema.decodeUnknownOption(Schema.fromJsonString(ControlMessage));
+const decodeHelloRevisions = Schema.decodeUnknownSync(
+  Schema.Struct({ api_revision: Schema.Int, api_min_revision: Schema.Int }),
+);
 const decodeHelloToken = (hello: unknown): string | undefined => {
   const decoded = Schema.decodeUnknownOption(
     Schema.Struct({ reconnect_token: Schema.optionalKey(Schema.String) }),
@@ -342,7 +350,16 @@ export function startRexTestServer(options: RexTestServerOptions = {}) {
               ws.close(options.closeAfterHello.code, options.closeAfterHello.reason);
               return;
             }
-            const apiRevision = options.apiRevision ?? REX_API_REVISION;
+            const newest = options.newestApiRevision ?? REX_API_REVISION;
+            const wanted = decodeHelloRevisions(hello);
+            if (wanted.api_min_revision > newest && options.forcedApiRevision === undefined) {
+              ws.close(
+                1008,
+                `no common API revision: server speaks 0 to ${newest}, client needs ${wanted.api_min_revision} to ${wanted.api_revision}; update the server`,
+              );
+              return;
+            }
+            const apiRevision = options.forcedApiRevision ?? Math.min(newest, wanted.api_revision);
             const presented = decodeHelloToken(hello);
             const resumedFrom =
               options.resumeClients === true && presented !== undefined
@@ -361,7 +378,7 @@ export function startRexTestServer(options: RexTestServerOptions = {}) {
                   resumed: resumedFrom !== undefined,
                 },
                 api_revision: apiRevision,
-                api_server_revision: apiRevision,
+                api_server_revision: newest,
               }),
             );
             return;
