@@ -291,12 +291,6 @@ const sweep: ReadonlyArray<SweepEntry> = [
     rexBlockMethodExamples["com.superlogical.terminal.write"].result,
   ),
   sweepBlockMethod(
-    "com.superlogical.terminal.input",
-    (sdk, args) => sdk.terminals.input(target, args),
-    rexBlockMethodExamples["com.superlogical.terminal.input"].args,
-    rexBlockMethodExamples["com.superlogical.terminal.input"].result,
-  ),
-  sweepBlockMethod(
     "com.superlogical.terminal.format",
     (sdk, args) => sdk.terminals.format(target, args),
     rexBlockMethodExamples["com.superlogical.terminal.format"].args,

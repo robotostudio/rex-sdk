@@ -1,6 +1,6 @@
 {
-  "$comment": "Hand-transcribed from the Event Reference in docs/research/rex-api-revision-37.md (API revision 37). The server publishes no JSON Schema for these events.",
-  "api_revision": 37,
+  "$comment": "Hand-transcribed from the Event Reference in docs/research/rex-api-revision-31.md (API revision 31). The server publishes no JSON Schema for these events.",
+  "api_revision": 31,
   "$defs": {
     "principal": {
       "type": "object",
@@ -676,10 +676,6 @@
         "control_url": {
           "type": "string",
           "description": "The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers."
-        },
-        "outbound": {
-          "type": "boolean",
-          "description": "True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers."
         }
       },
       "required": [
@@ -709,22 +705,6 @@
         "block_id": {
           "type": "string",
           "description": "The block that closed."
-        },
-        "creator_name": {
-          "type": "string",
-          "description": "The creator that made the block, such as com.superlogical.terminal."
-        },
-        "flavor": {
-          "type": "string",
-          "description": "The flavor the block was made from, such as com.superlogical.terminal.shell. Left out when the block has none."
-        },
-        "label": {
-          "type": "string",
-          "description": "The label the block had when it closed."
-        },
-        "reason": {
-          "type": "string",
-          "description": "Why the block closed: request (a client closed the block, its layer, or its window), exit (the block closed itself, as a terminal does when its program exits), or session (the session was destroyed or the server stopped). Treat a value you don't know as request."
         }
       },
       "required": [
@@ -739,18 +719,6 @@
         "block_id": {
           "type": "string",
           "description": "The new block's ID."
-        },
-        "creator_name": {
-          "type": "string",
-          "description": "The creator that made the block, such as com.superlogical.terminal."
-        },
-        "flavor": {
-          "type": "string",
-          "description": "The flavor the block was made from, such as com.superlogical.terminal.shell. Left out when the block has none."
-        },
-        "label": {
-          "type": "string",
-          "description": "The block's label when it was created."
         }
       },
       "required": [

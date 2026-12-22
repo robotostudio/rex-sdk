@@ -16,10 +16,13 @@ import { RexConfigurationError } from "./rex-errors.ts";
 /**
  * The Rex API revision this SDK was generated for and requires.
  *
+ * It is the newest one that the stable Rex speaks. A newer Rex still speaks it, but an older Rex
+ * refuses a newer one.
+ *
  * @category constants
  * @since 0.1.0
  */
-export const REX_API_REVISION = 37;
+export const REX_API_REVISION = 31;
 
 /**
  * Where the Rex server listens: a Unix socket (or Windows named pipe) path, or a URL.

@@ -930,13 +930,6 @@ export const rexToolOperations: readonly RexToolOperation[] = [
     run: (rex, target, args, options) => rex.terminals.write(target, args, options),
   }),
   blockMethod({
-    name: "terminals_input",
-    method: "com.superlogical.terminal.input",
-    description:
-      "Send text, pastes, and key presses to a terminal in one write; a paste part followed by an enter key part submits the text in any program.",
-    run: (rex, target, args, options) => rex.terminals.input(target, args, options),
-  }),
-  blockMethod({
     name: "terminals_format",
     method: "com.superlogical.terminal.format",
     readOnly: true,
@@ -1185,7 +1178,7 @@ export const rexToolOperations: readonly RexToolOperation[] = [
     name: "clients_undoClose",
     method: "client.undo_close",
     description:
-      "Reopen the pane, window, or session this client closed last, if that close set undoableForSecs.",
+      "Reopen the pane, window, or session this client closed last, if that close set undoable.",
     run: (rex, options) => rex.clients.undoClose(options),
   }),
   method({

@@ -16,10 +16,6 @@ export const rexBlockMethodExamples = {
     args: { data: "ls\r" },
     result: { bytes_written: 3 },
   },
-  "com.superlogical.terminal.input": {
-    args: { parts: [{ paste: "echo hello" }, { key: "enter" }] },
-    result: { bytes_written: 11 },
-  },
   "com.superlogical.terminal.format": {
     args: { trim: true },
     result: { content: "$ ls" },

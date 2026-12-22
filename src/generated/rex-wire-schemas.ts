@@ -127,9 +127,9 @@ export const BlockCloseInput = Schema.Struct({
   windowId: Schema.optionalKey(WindowId),
   /** If true, fail rather than close the only block left in a window, counting floating layers. Ignored for detached blocks. */
   keepLast: Schema.optionalKey(Schema.Boolean),
-  /** How many seconds to hold the block so that the calling client can bring it back with client.undo_close. Send it when a person closed the block. Zero, or leaving it out, closes at once. The server holds for at most 600 seconds, however many are asked for. It only has an effect for a client attached to the session, and for a block that is in a window and has started. */
-  undoableForSecs: Schema.optionalKey(Schema.Int),
-}).pipe(Schema.encodeKeys({ sessionId: "session_id", blockId: "block_id", windowId: "window_id", keepLast: "keep_last", undoableForSecs: "undoable_for_secs" }));
+  /** If true, hold the block for about a minute so that the calling client can bring it back with client.undo_close. Send it when a person closed the block. It only has an effect for a client attached to the session, and for a block that is in a window and has started. */
+  undoable: Schema.optionalKey(Schema.Boolean),
+}).pipe(Schema.encodeKeys({ sessionId: "session_id", blockId: "block_id", windowId: "window_id", keepLast: "keep_last" }));
 /** Arguments of `block.close`: Close a block and end the program running in it. */
 export type BlockCloseInput = typeof BlockCloseInput.Type;
 
@@ -1304,8 +1304,6 @@ export const ServerStatusResult = Schema.Struct({
     })),
     /** The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers. */
     controlUrl: Schema.OptionFromOptionalKey(Schema.String),
-    /** True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers. */
-    outbound: Schema.OptionFromOptionalKey(Schema.Boolean),
   }).pipe(Schema.encodeKeys({ dnsName: "dns_name", authUrl: "auth_url", tailnetName: "tailnet_name", allowTailnetMembers: "allow_tailnet_members", controlUrl: "control_url" }))),
   /** The status of pairing: whether paired devices can reach the server, a device that is asking to pair, and the paired devices. Present only when the server can pair and the caller connected through the server's Unix socket or named pipe, where pairing is managed. */
   pairing: Schema.OptionFromOptionalKey(Schema.Struct({
@@ -1416,8 +1414,6 @@ export const ServerTailscaleDisableResult = Schema.Struct({
     })),
     /** The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers. */
     controlUrl: Schema.OptionFromOptionalKey(Schema.String),
-    /** True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers. */
-    outbound: Schema.OptionFromOptionalKey(Schema.Boolean),
   }).pipe(Schema.encodeKeys({ dnsName: "dns_name", authUrl: "auth_url", tailnetName: "tailnet_name", allowTailnetMembers: "allow_tailnet_members", controlUrl: "control_url" })),
 });
 /** Result of `server.tailscale.disable`. */
@@ -1435,8 +1431,6 @@ export const ServerTailscaleEnableInput = Schema.Struct({
   advertiseTags: Schema.optionalKey(Schema.Array(Schema.String)),
   /** The control server to sign in with if this call starts the device, such as https://headscale.example.com. If left out, the server uses its configured control server, or Tailscale's own. */
   controlUrl: Schema.optionalKey(Schema.String),
-  /** True lets commands and apps on the server's machine connect to tailnet devices through the device, so the machine needs no Tailscale app. Off unless asked for. Applies on every call, even when the device is already on. */
-  outbound: Schema.optionalKey(Schema.Boolean),
 }).pipe(Schema.encodeKeys({ allowTailnetMembers: "allow_tailnet_members", authKey: "auth_key", advertiseTags: "advertise_tags", controlUrl: "control_url" }));
 /** Arguments of `server.tailscale.enable`: Turn on built-in Tailscale so devices on your tailnet can reach the server. */
 export type ServerTailscaleEnableInput = typeof ServerTailscaleEnableInput.Type;
@@ -1473,8 +1467,6 @@ export const ServerTailscaleEnableResult = Schema.Struct({
     })),
     /** The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers. */
     controlUrl: Schema.OptionFromOptionalKey(Schema.String),
-    /** True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers. */
-    outbound: Schema.OptionFromOptionalKey(Schema.Boolean),
   }).pipe(Schema.encodeKeys({ dnsName: "dns_name", authUrl: "auth_url", tailnetName: "tailnet_name", allowTailnetMembers: "allow_tailnet_members", controlUrl: "control_url" })),
 });
 /** Result of `server.tailscale.enable`. */
@@ -1517,8 +1509,6 @@ export const ServerTailscaleLoginResult = Schema.Struct({
     })),
     /** The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers. */
     controlUrl: Schema.OptionFromOptionalKey(Schema.String),
-    /** True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers. */
-    outbound: Schema.OptionFromOptionalKey(Schema.Boolean),
   }).pipe(Schema.encodeKeys({ dnsName: "dns_name", authUrl: "auth_url", tailnetName: "tailnet_name", allowTailnetMembers: "allow_tailnet_members", controlUrl: "control_url" })),
 });
 /** Result of `server.tailscale.login`. */
@@ -1561,8 +1551,6 @@ export const ServerTailscaleLogoutResult = Schema.Struct({
     })),
     /** The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers. */
     controlUrl: Schema.OptionFromOptionalKey(Schema.String),
-    /** True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers. */
-    outbound: Schema.OptionFromOptionalKey(Schema.Boolean),
   }).pipe(Schema.encodeKeys({ dnsName: "dns_name", authUrl: "auth_url", tailnetName: "tailnet_name", allowTailnetMembers: "allow_tailnet_members", controlUrl: "control_url" })),
 });
 /** Result of `server.tailscale.logout`. */
@@ -1608,8 +1596,6 @@ export const ServerTailscaleRenameResult = Schema.Struct({
     })),
     /** The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers. */
     controlUrl: Schema.OptionFromOptionalKey(Schema.String),
-    /** True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers. */
-    outbound: Schema.OptionFromOptionalKey(Schema.Boolean),
   }).pipe(Schema.encodeKeys({ dnsName: "dns_name", authUrl: "auth_url", tailnetName: "tailnet_name", allowTailnetMembers: "allow_tailnet_members", controlUrl: "control_url" })),
 });
 /** Result of `server.tailscale.rename`. */
@@ -1858,8 +1844,6 @@ export const SessionBootstrapResult = Schema.Struct({
       })),
       /** The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers. */
       controlUrl: Schema.OptionFromOptionalKey(Schema.String),
-      /** True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers. */
-      outbound: Schema.OptionFromOptionalKey(Schema.Boolean),
     }).pipe(Schema.encodeKeys({ dnsName: "dns_name", authUrl: "auth_url", tailnetName: "tailnet_name", allowTailnetMembers: "allow_tailnet_members", controlUrl: "control_url" }))),
     /** The status of pairing: whether paired devices can reach the server, a device that is asking to pair, and the paired devices. Present only when the server can pair and the caller connected through the server's Unix socket or named pipe, where pairing is managed. */
     pairing: Schema.OptionFromOptionalKey(Schema.Struct({
@@ -2130,9 +2114,9 @@ export const SessionCloseWindowInput = Schema.Struct({
   sessionId: SessionId,
   /** The window to close. Leave it out to close the active window. Every block in it closes too. */
   windowId: Schema.optionalKey(WindowId),
-  /** How many seconds to hold the window's blocks so that the calling client can bring the window back with client.undo_close. Send it when a person closed the window. Zero, or leaving it out, closes at once. The server holds for at most 600 seconds, however many are asked for. It only has an effect for a client attached to the session. */
-  undoableForSecs: Schema.optionalKey(Schema.Int),
-}).pipe(Schema.encodeKeys({ sessionId: "session_id", windowId: "window_id", undoableForSecs: "undoable_for_secs" }));
+  /** If true, hold the window's blocks for about a minute so that the calling client can bring the window back with client.undo_close. Send it when a person closed the window. It only has an effect for a client attached to the session. */
+  undoable: Schema.optionalKey(Schema.Boolean),
+}).pipe(Schema.encodeKeys({ sessionId: "session_id", windowId: "window_id" }));
 /** Arguments of `session.close_window`: Close a window and every block in it. */
 export type SessionCloseWindowInput = typeof SessionCloseWindowInput.Type;
 
@@ -2206,11 +2190,9 @@ export const SessionDescribeBlockResult = Schema.Struct({
     placement: Schema.String,
     /** The window the block is in. Left out when the block is detached. */
     windowId: Schema.OptionFromOptionalNullOr(WindowId, { onNoneEncoding: "omit" }),
-    /** The layer the block is in, as session.view and session.set_layer_state name it. Left out when the block is detached. */
-    layerId: Schema.OptionFromOptionalNullOr(LayerId, { onNoneEncoding: "omit" }),
     /** The client that owns the block. Left out when the block has no owner. */
     owner: Schema.OptionFromOptionalNullOr(Schema.String, { onNoneEncoding: "omit" }),
-  }).pipe(Schema.encodeKeys({ blockId: "block_id", creatorName: "creator_name", hostId: "host_id", windowId: "window_id", layerId: "layer_id" })),
+  }).pipe(Schema.encodeKeys({ blockId: "block_id", creatorName: "creator_name", hostId: "host_id", windowId: "window_id" })),
   /** The methods and events the block provides. */
   api: Schema.OptionFromOptionalKey(Schema.Struct({
     /** The block events, by name. Each value is a JSON Schema for the event's fields. */
@@ -2250,9 +2232,9 @@ export type SessionDescribeBlockResult = typeof SessionDescribeBlockResult.Type;
 export const SessionDestroyInput = Schema.Struct({
   /** The session to destroy. Every block in it closes. */
   sessionId: SessionId,
-  /** How many seconds to hold the session, hidden, so that the calling client can bring it back with client.undo_close. Send it when a person destroyed the session. Zero, or leaving it out, closes at once. The server holds for at most 600 seconds, however many are asked for. It only has an effect for a client attached to the session, and for a session that has a window. */
-  undoableForSecs: Schema.optionalKey(Schema.Int),
-}).pipe(Schema.encodeKeys({ sessionId: "session_id", undoableForSecs: "undoable_for_secs" }));
+  /** If true, hold the session for about a minute, hidden, so that the calling client can bring it back with client.undo_close. Send it when a person destroyed the session. It only has an effect for a client attached to the session, and for a session that has a window. */
+  undoable: Schema.optionalKey(Schema.Boolean),
+}).pipe(Schema.encodeKeys({ sessionId: "session_id" }));
 /** Arguments of `session.destroy`: Destroy a session and close every block in it. */
 export type SessionDestroyInput = typeof SessionDestroyInput.Type;
 
@@ -2531,11 +2513,9 @@ export const SessionListBlocksResult = Schema.Struct({
     placement: Schema.String,
     /** The window the block is in. Left out when the block is detached. */
     windowId: Schema.OptionFromOptionalNullOr(WindowId, { onNoneEncoding: "omit" }),
-    /** The layer the block is in, as session.view and session.set_layer_state name it. Left out when the block is detached. */
-    layerId: Schema.OptionFromOptionalNullOr(LayerId, { onNoneEncoding: "omit" }),
     /** The client that owns the block. Left out when the block has no owner. */
     owner: Schema.OptionFromOptionalNullOr(Schema.String, { onNoneEncoding: "omit" }),
-  }).pipe(Schema.encodeKeys({ blockId: "block_id", creatorName: "creator_name", hostId: "host_id", windowId: "window_id", layerId: "layer_id" }))),
+  }).pipe(Schema.encodeKeys({ blockId: "block_id", creatorName: "creator_name", hostId: "host_id", windowId: "window_id" }))),
 });
 /** Result of `session.list_blocks`. */
 export type SessionListBlocksResult = typeof SessionListBlocksResult.Type;
@@ -3196,8 +3176,6 @@ export const TargetCompleteResult = Schema.Struct({
       sessionId: Schema.OptionFromOptionalKey(SessionId),
       /** The window's ID, or the ID of the window that holds the block. Left out for sessions, clients, and detached blocks. */
       windowId: Schema.OptionFromOptionalKey(WindowId),
-      /** The layer that holds the block, as session.view and session.set_layer_state name it. Left out for everything but blocks, and for detached blocks. */
-      layerId: Schema.OptionFromOptionalKey(LayerId),
       /** The block's ID. Set only for blocks. */
       blockId: Schema.OptionFromOptionalKey(BlockId),
       /** The client's ID. Set only for clients. */
@@ -3208,7 +3186,7 @@ export const TargetCompleteResult = Schema.Struct({
       ordinal: Schema.OptionFromOptionalKey(Schema.Int),
       /** Where it is, for showing to a person, such as 'window 2' or 'detached'. For a client, the program, such as 'Rex.app 1.6.0'. May be empty. Don't parse it. */
       where: Schema.OptionFromOptionalKey(Schema.String),
-    }).pipe(Schema.encodeKeys({ sessionId: "session_id", windowId: "window_id", layerId: "layer_id", blockId: "block_id", clientId: "client_id" })),
+    }).pipe(Schema.encodeKeys({ sessionId: "session_id", windowId: "window_id", blockId: "block_id", clientId: "client_id" })),
   })),
 });
 /** Result of `target.complete`. */
@@ -3256,8 +3234,6 @@ export const TargetResolveResult = Schema.Struct({
       sessionId: Schema.OptionFromOptionalKey(SessionId),
       /** The window's ID, or the ID of the window that holds the block. Left out for sessions, clients, and detached blocks. */
       windowId: Schema.OptionFromOptionalKey(WindowId),
-      /** The layer that holds the block, as session.view and session.set_layer_state name it. Left out for everything but blocks, and for detached blocks. */
-      layerId: Schema.OptionFromOptionalKey(LayerId),
       /** The block's ID. Set only for blocks. */
       blockId: Schema.OptionFromOptionalKey(BlockId),
       /** The client's ID. Set only for clients. */
@@ -3268,7 +3244,7 @@ export const TargetResolveResult = Schema.Struct({
       ordinal: Schema.OptionFromOptionalKey(Schema.Int),
       /** Where it is, for showing to a person, such as 'window 2' or 'detached'. For a client, the program, such as 'Rex.app 1.6.0'. May be empty. Don't parse it. */
       where: Schema.OptionFromOptionalKey(Schema.String),
-    }).pipe(Schema.encodeKeys({ sessionId: "session_id", windowId: "window_id", layerId: "layer_id", blockId: "block_id", clientId: "client_id" })), { onNoneEncoding: "omit" }),
+    }).pipe(Schema.encodeKeys({ sessionId: "session_id", windowId: "window_id", blockId: "block_id", clientId: "client_id" })), { onNoneEncoding: "omit" }),
     /** Why the query didn't resolve, for showing to a person. May be empty. */
     reason: Schema.OptionFromOptionalKey(Schema.String),
     /** When status is ambiguous, the choices for a person to pick from. Check each one's kind. */
@@ -3279,8 +3255,6 @@ export const TargetResolveResult = Schema.Struct({
       sessionId: Schema.OptionFromOptionalKey(SessionId),
       /** The window's ID, or the ID of the window that holds the block. Left out for sessions, clients, and detached blocks. */
       windowId: Schema.OptionFromOptionalKey(WindowId),
-      /** The layer that holds the block, as session.view and session.set_layer_state name it. Left out for everything but blocks, and for detached blocks. */
-      layerId: Schema.OptionFromOptionalKey(LayerId),
       /** The block's ID. Set only for blocks. */
       blockId: Schema.OptionFromOptionalKey(BlockId),
       /** The client's ID. Set only for clients. */
@@ -3291,7 +3265,7 @@ export const TargetResolveResult = Schema.Struct({
       ordinal: Schema.OptionFromOptionalKey(Schema.Int),
       /** Where it is, for showing to a person, such as 'window 2' or 'detached'. For a client, the program, such as 'Rex.app 1.6.0'. May be empty. Don't parse it. */
       where: Schema.OptionFromOptionalKey(Schema.String),
-    }).pipe(Schema.encodeKeys({ sessionId: "session_id", windowId: "window_id", layerId: "layer_id", blockId: "block_id", clientId: "client_id" }))),
+    }).pipe(Schema.encodeKeys({ sessionId: "session_id", windowId: "window_id", blockId: "block_id", clientId: "client_id" }))),
   })),
 });
 /** Result of `target.resolve`. */
@@ -3573,33 +3547,10 @@ export const TerminalDownloadBeginResult = Schema.Struct({
 /** Result of `com.superlogical.terminal.download_begin`. */
 export type TerminalDownloadBeginResult = typeof TerminalDownloadBeginResult.Type;
 
-/** Arguments of `com.superlogical.terminal.format`: Get the screen and scrollback as plain text, HTML, or escape sequences. To get only part of the terminal, set area. Its from and to are each 'cursor' or a point such as {"tag": "active", "x": 0, "y": 0}. The tag 'active' counts rows from the top of the live screen, 'screen' counts from the top of the scrollback, and 'history' covers only the scrollback. While a full-screen program runs, 'active' and 'screen' both mean the program's screen. Examples: {"area": {"from": {"tag": "active", "x": 0, "y": 0}}} returns only the live screen. {"area": {"to": "cursor"}, "trim": true, "unwrap": true} returns everything up to the cursor. {"area": {"from": {"tag": "active", "x": 0, "y": 0}, "to": {"tag": "active", "x": 39, "y": 23}, "rectangle": true}} returns the left 40 columns of the live screen. */
+/** Arguments of `com.superlogical.terminal.format`: Get the screen and scrollback as plain text, HTML, or escape sequences. */
 export const TerminalFormatArgs = Schema.Struct({
   /** The format to return: 'text' for plain text, 'html' for HTML with inline styles, or 'vt' for escape sequences that redraw the screen with its colors and styles. Defaults to 'text'. */
   format: Schema.optionalKey(Schema.String),
-  /** Return only this part of the terminal. If left out, the reply holds the whole scrollback and live screen. Both ends are included, and they may be given in either order. If from is left out, the area starts at the first cell of the scrollback. If to is left out, it ends at the last cell of the live screen. For example, {"from": {"tag": "active", "x": 0, "y": 0}} is only the live screen, and {"to": "cursor"} is everything up to the cursor. Older servers ignore area and return everything, so the reply may hold more than the area. */
-  area: Schema.optionalKey(Schema.Struct({
-    /** The first cell, either 'cursor' or a point such as {"tag": "active", "x": 0, "y": 0}. If left out, the area starts at the first cell of the scrollback. */
-    from: Schema.optionalKey(Schema.Union([Schema.String, Schema.Struct({
-      /** Where x and y count from. 'active' counts from the top left of the live screen. 'screen' counts from the first row of the scrollback and continues through the live screen. 'history' counts from the first row of the scrollback and ends at the last row above the live screen. While a full-screen program uses the alternate screen, 'active' and 'screen' both mean that program's screen, and 'history' has no rows. */
-      tag: Schema.optionalKey(Schema.String),
-      /** The column, counted from 0 at the left edge. */
-      x: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
-      /** The row, counted from 0 at the top. */
-      y: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
-    })])),
-    /** The last cell, either 'cursor' or a point such as {"tag": "active", "x": 79, "y": 23}. If left out, the area ends at the last cell of the live screen. */
-    to: Schema.optionalKey(Schema.Union([Schema.String, Schema.Struct({
-      /** Where x and y count from. 'active' counts from the top left of the live screen. 'screen' counts from the first row of the scrollback and continues through the live screen. 'history' counts from the first row of the scrollback and ends at the last row above the live screen. While a full-screen program uses the alternate screen, 'active' and 'screen' both mean that program's screen, and 'history' has no rows. */
-      tag: Schema.optionalKey(Schema.String),
-      /** The column, counted from 0 at the left edge. */
-      x: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
-      /** The row, counted from 0 at the top. */
-      y: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
-    })])),
-    /** If true, the area is the block of cells with from and to at opposite corners, such as one column of a full-screen program. If false or left out, the area is every cell from from to to, read like text. */
-    rectangle: Schema.optionalKey(Schema.Boolean),
-  })),
   /** Remove spaces from the end of each line. */
   trim: Schema.optionalKey(Schema.Boolean),
   /** Join lines that the terminal wrapped because they were too long, so each line of output is one line the program wrote. */
@@ -3631,12 +3582,12 @@ export const TerminalFormatArgs = Schema.Struct({
   /** The most bytes of content to return, measured once it is encoded as a JSON string. If more output remains, the reply has an id, and you read the rest with blob_read. Values above 983040 (960 KiB) are lowered to that. Zero or left out returns the whole output in one reply, and the call fails with too_large if the output doesn't fit. Must not be negative. */
   maxBytes: Schema.optionalKey(Schema.Int),
 }).pipe(Schema.encodeKeys({ extraCharsets: "extra_charsets", extraCursor: "extra_cursor", extraHyperlink: "extra_hyperlink", extraKeyboard: "extra_keyboard", extraKittyKeyboard: "extra_kitty_keyboard", extraModes: "extra_modes", extraPalette: "extra_palette", extraProtection: "extra_protection", extraPwd: "extra_pwd", extraScrollingRegion: "extra_scrolling_region", extraStyle: "extra_style", extraTabstops: "extra_tabstops", maxBytes: "max_bytes" }));
-/** Arguments of `com.superlogical.terminal.format`: Get the screen and scrollback as plain text, HTML, or escape sequences. To get only part of the terminal, set area. Its from and to are each 'cursor' or a point such as {"tag": "active", "x": 0, "y": 0}. The tag 'active' counts rows from the top of the live screen, 'screen' counts from the top of the scrollback, and 'history' covers only the scrollback. While a full-screen program runs, 'active' and 'screen' both mean the program's screen. Examples: {"area": {"from": {"tag": "active", "x": 0, "y": 0}}} returns only the live screen. {"area": {"to": "cursor"}, "trim": true, "unwrap": true} returns everything up to the cursor. {"area": {"from": {"tag": "active", "x": 0, "y": 0}, "to": {"tag": "active", "x": 39, "y": 23}, "rectangle": true}} returns the left 40 columns of the live screen. */
+/** Arguments of `com.superlogical.terminal.format`: Get the screen and scrollback as plain text, HTML, or escape sequences. */
 export type TerminalFormatArgs = typeof TerminalFormatArgs.Type;
 
 /** Result of `com.superlogical.terminal.format`. */
 export const TerminalFormatResult = Schema.Struct({
-  /** The screen and scrollback in the requested format, or only the area if the request set one. If id is set, this is only the first part. */
+  /** The screen and scrollback in the requested format. If id is set, this is only the first part. */
   content: Schema.String,
   /** Set only when more output remains. To read the rest, call blob_read with this id and with offset set to the length of content in bytes. A reply without id holds the whole output. */
   id: Schema.OptionFromOptionalKey(Schema.Int),
@@ -3647,29 +3598,6 @@ export const TerminalFormatResult = Schema.Struct({
 });
 /** Result of `com.superlogical.terminal.format`. */
 export type TerminalFormatResult = typeof TerminalFormatResult.Type;
-
-/** Arguments of `com.superlogical.terminal.input`: Send text, pastes, and key presses to the terminal in one write, so no other input can land between them. A paste followed by the enter key submits the text whether or not the program has turned on bracketed paste. If any part is of a kind this server does not know, the call fails and nothing is sent. */
-export const TerminalInputArgs = Schema.Struct({
-  /** What to send, in order. Each part has exactly one of text, paste, or key. All parts are sent in one write, so no other input can land between them. */
-  parts: Schema.Array(Schema.Struct({
-    /** Text to send exactly as given, as write sends its data. It may contain escape sequences. */
-    text: Schema.optionalKey(Schema.String),
-    /** Text to send as a paste. If the program has turned on bracketed paste, the text is wrapped in paste markers. Otherwise each newline becomes a carriage return. Control characters that could act as commands are replaced with spaces. */
-    paste: Schema.optionalKey(Schema.String),
-    /** A key to press and release, such as enter or ctrl+c, written as in a key binding. It is encoded for the program's keyboard modes and does not trigger key bindings. */
-    key: Schema.optionalKey(Schema.String),
-  })),
-});
-/** Arguments of `com.superlogical.terminal.input`: Send text, pastes, and key presses to the terminal in one write, so no other input can land between them. A paste followed by the enter key submits the text whether or not the program has turned on bracketed paste. If any part is of a kind this server does not know, the call fails and nothing is sent. */
-export type TerminalInputArgs = typeof TerminalInputArgs.Type;
-
-/** Result of `com.superlogical.terminal.input`. */
-export const TerminalInputResult = Schema.Struct({
-  /** The number of bytes queued once every part was encoded. */
-  bytesWritten: Schema.Int,
-}).pipe(Schema.encodeKeys({ bytesWritten: "bytes_written" }));
-/** Result of `com.superlogical.terminal.input`. */
-export type TerminalInputResult = typeof TerminalInputResult.Type;
 
 /** Arguments of `com.superlogical.terminal.input_mode`: Get how the terminal handles typed input, such as whether it is echoed. On Windows the call fails with not_found. */
 export const TerminalInputModeArgs = Schema.Struct({});
@@ -4173,7 +4101,6 @@ export const rexBlockMethods = {
   "com.superlogical.terminal.clipboard_read": { args: TerminalClipboardReadArgs, result: TerminalClipboardReadResult },
   "com.superlogical.terminal.download_begin": { args: TerminalDownloadBeginArgs, result: TerminalDownloadBeginResult },
   "com.superlogical.terminal.format": { args: TerminalFormatArgs, result: TerminalFormatResult },
-  "com.superlogical.terminal.input": { args: TerminalInputArgs, result: TerminalInputResult },
   "com.superlogical.terminal.input_mode": { args: TerminalInputModeArgs, result: TerminalInputModeResult },
   "com.superlogical.terminal.list_dir": { args: TerminalListDirArgs, result: TerminalListDirResult },
   "com.superlogical.terminal.modes": { args: TerminalModesArgs, result: TerminalModesResult },
@@ -4931,8 +4858,6 @@ export const RexTailscaleStatusChangedEvent = Schema.Struct({
   })),
   /** The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers. */
   controlUrl: Schema.OptionFromOptionalKey(Schema.String),
-  /** True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers. */
-  outbound: Schema.OptionFromOptionalKey(Schema.Boolean),
 }).pipe(Schema.encodeKeys({ dnsName: "dns_name", authUrl: "auth_url", tailnetName: "tailnet_name", allowTailnetMembers: "allow_tailnet_members", controlUrl: "control_url" }));
 /** The server's Tailscale status changed. */
 export type RexTailscaleStatusChangedEvent = typeof RexTailscaleStatusChangedEvent.Type;
@@ -4991,15 +4916,7 @@ export type RexActiveWindowChangedEvent = typeof RexActiveWindowChangedEvent.Typ
 export const RexBlockClosedEvent = Schema.Struct({
   /** The block that closed. */
   blockId: BlockId,
-  /** The creator that made the block, such as com.superlogical.terminal. */
-  creatorName: Schema.OptionFromOptionalKey(Schema.String),
-  /** The flavor the block was made from, such as com.superlogical.terminal.shell. Left out when the block has none. */
-  flavor: Schema.OptionFromOptionalKey(Schema.String),
-  /** The label the block had when it closed. */
-  label: Schema.OptionFromOptionalKey(Schema.String),
-  /** Why the block closed: request (a client closed the block, its layer, or its window), exit (the block closed itself, as a terminal does when its program exits), or session (the session was destroyed or the server stopped). Treat a value you don't know as request. */
-  reason: Schema.OptionFromOptionalKey(Schema.String),
-}).pipe(Schema.encodeKeys({ blockId: "block_id", creatorName: "creator_name" }));
+}).pipe(Schema.encodeKeys({ blockId: "block_id" }));
 /** A block closed and left the session. */
 export type RexBlockClosedEvent = typeof RexBlockClosedEvent.Type;
 
@@ -5007,13 +4924,7 @@ export type RexBlockClosedEvent = typeof RexBlockClosedEvent.Type;
 export const RexBlockCreatedEvent = Schema.Struct({
   /** The new block's ID. */
   blockId: BlockId,
-  /** The creator that made the block, such as com.superlogical.terminal. */
-  creatorName: Schema.OptionFromOptionalKey(Schema.String),
-  /** The flavor the block was made from, such as com.superlogical.terminal.shell. Left out when the block has none. */
-  flavor: Schema.OptionFromOptionalKey(Schema.String),
-  /** The block's label when it was created. */
-  label: Schema.OptionFromOptionalKey(Schema.String),
-}).pipe(Schema.encodeKeys({ blockId: "block_id", creatorName: "creator_name" }));
+}).pipe(Schema.encodeKeys({ blockId: "block_id" }));
 /** A block joined the session. */
 export type RexBlockCreatedEvent = typeof RexBlockCreatedEvent.Type;
 

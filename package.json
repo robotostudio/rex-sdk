@@ -71,8 +71,8 @@
     ]
   },
   "rex": {
-    "apiRevision": 37,
-    "serverVersion": "1.0.2-preview.2",
-    "serverCommit": "08104eed97bddbe4dc9adcede1af02a925456d6f"
+    "apiRevision": 31,
+    "serverVersion": "1.0.1",
+    "serverCommit": "fd6318a2a8b1aeb29f554dc25d55aaaa8febbdb0"
   }
 }

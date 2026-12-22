@@ -8,7 +8,7 @@ Clients, such as Rex.app and the `rex` CLI, connect to the server to show and co
 
 This page documents the API that every client uses, so that you can write your own client, script,
 or tool. The server you fetched it from builds it from its own API, so it always matches that
-server's version. It describes API revision 37.
+server's version. It describes API revision 31.
 
 ## How Rex Is Organized
 
@@ -179,8 +179,7 @@ Blocks made by `com.superlogical.terminal` provide these methods:
 - `com.superlogical.terminal.clear`: Clear the screen and scrollback, keeping the current line at the top. It changes nothing while a full-screen program, such as an editor, is running.
 - `com.superlogical.terminal.clipboard_read`: Read text that a program in the terminal copied to the clipboard. The server keeps each copy for about a minute, so a client can read text too large to send in an event.
 - `com.superlogical.terminal.download_begin`: Open a file on the terminal's machine for download, and get a ticket for the rex.data.bytes.v1 data stream that carries its bytes from the terminal. A relative path is relative to the working directory of the terminal's foreground process. On Windows, the path of a file URL such as /C:/x is accepted as well. Only regular files can be downloaded.
-- `com.superlogical.terminal.format`: Get the screen and scrollback as plain text, HTML, or escape sequences. To get only part of the terminal, set area. Its from and to are each 'cursor' or a point such as {"tag": "active", "x": 0, "y": 0}. The tag 'active' counts rows from the top of the live screen, 'screen' counts from the top of the scrollback, and 'history' covers only the scrollback. While a full-screen program runs, 'active' and 'screen' both mean the program's screen. Examples: {"area": {"from": {"tag": "active", "x": 0, "y": 0}}} returns only the live screen. {"area": {"to": "cursor"}, "trim": true, "unwrap": true} returns everything up to the cursor. {"area": {"from": {"tag": "active", "x": 0, "y": 0}, "to": {"tag": "active", "x": 39, "y": 23}, "rectangle": true}} returns the left 40 columns of the live screen.
-- `com.superlogical.terminal.input`: Send text, pastes, and key presses to the terminal in one write, so no other input can land between them. A paste followed by the enter key submits the text whether or not the program has turned on bracketed paste. If any part is of a kind this server does not know, the call fails and nothing is sent.
+- `com.superlogical.terminal.format`: Get the screen and scrollback as plain text, HTML, or escape sequences.
 - `com.superlogical.terminal.input_mode`: Get how the terminal handles typed input, such as whether it is echoed. On Windows the call fails with not_found.
 - `com.superlogical.terminal.list_dir`: List the subdirectories of a directory, and optionally its files. A relative path or ~ is resolved the way a program in the terminal would resolve it. On Windows, the path of a file URL such as /C:/x is accepted as well.
 - `com.superlogical.terminal.modes`: List the terminal modes that programs can turn on, such as the alternate screen, bracketed paste, and mouse reporting, with each mode's name, number, and whether it is on. It doesn't wake an idle terminal.
@@ -224,7 +223,7 @@ Within 5 seconds of opening the WebSocket, send a hello:
 ```json
 {
   "type": "hello",
-  "api_revision": 37,
+  "api_revision": 31,
   "client": {"kind": "cli", "name": "my-tool", "version": "0.1.0"}
 }
 ```
@@ -286,14 +285,14 @@ section "When the Server Closes the Connection" lists the reasons.
 ### API Revisions
 
 Each change to what clients and servers send each other, such as a new field, method, or event,
-gets a new API revision, one higher than the last. This page describes API revision 37.
-This server speaks API revisions 0 through 37. When a client
+gets a new API revision, one higher than the last. This page describes API revision 31.
+This server speaks API revisions 0 through 31. When a client
 uses an older revision, the server translates every message to and from that revision's shapes, so
 an older client keeps working with a newer server.
 
 Send the API revision your client was written for in `api_revision`. A client that leaves it out
 uses revision 0. To receive messages
-in the shapes this page shows, send 37.
+in the shapes this page shows, send 31.
 
 Send the oldest revision your client can use in `api_min_revision`. Leaving it out means 0, which
 tells the server that your client can use every revision from 0 through `api_revision`. The server
@@ -462,22 +461,11 @@ came from:
     "type": "session_event",
     "payload": {
       "session_id": "session:<uuid>",
-      "event": {
-        "type": "block_created",
-        "payload": {
-          "block_id": "block:<uuid>",
-          "creator_name": "com.superlogical.terminal",
-          "flavor": "com.superlogical.terminal.shell",
-          "label": "build"
-        }
-      }
+      "event": {"type": "block_created", "payload": {"block_id": "block:<uuid>"}}
     }
   }
 }
 ```
-
-`block_created` names the creator that made the block and the flavor it was made from, and gives
-the block's label. `flavor` and `label` are left out when the block has none.
 
 Blocks send events of their own, such as when a terminal changes directory. Each one arrives as a
 `block_event` inside a `session_event`, with the block's ID, its creator, the event's name, and the
@@ -1064,7 +1052,6 @@ Fields:
   - `state` (string, required): 'pending' until the HTTPS listener is ready, then 'available'. The server is reachable over the tailnet only when available. Treat a value you don't know as 'pending'.
   - `url` (string): The server's address on the tailnet, such as https://rex.tail1234.ts.net. Present once HTTPS is available and the device's name is known.
 - `control_url` (string): The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers.
-- `outbound` (boolean): True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers.
 
 ### `active_window_changed`
 
@@ -1081,10 +1068,6 @@ Sent when a block closes and leaves the session, including when the session is d
 Fields:
 
 - `block_id` (string, required): The block that closed.
-- `creator_name` (string): The creator that made the block, such as com.superlogical.terminal.
-- `flavor` (string): The flavor the block was made from, such as com.superlogical.terminal.shell. Left out when the block has none.
-- `label` (string): The label the block had when it closed.
-- `reason` (string): Why the block closed: 'request' (a client closed the block, its layer, or its window), 'exit' (the block closed itself, as a terminal does when its program exits), or 'session' (the session was destroyed or the server stopped). Treat a value you don't know as 'request'.
 
 ### `block_created`
 
@@ -1093,9 +1076,6 @@ Sent when a block joins the session. API calls can name the block from then on, 
 Fields:
 
 - `block_id` (string, required): The new block's ID.
-- `creator_name` (string): The creator that made the block, such as com.superlogical.terminal.
-- `flavor` (string): The flavor the block was made from, such as com.superlogical.terminal.shell. Left out when the block has none.
-- `label` (string): The block's label when it was created.
 
 ### `block_event`
 
@@ -1256,7 +1236,7 @@ Arguments:
 - `block_id` (string): The block to close. It may be a detached block. Send this or window_id, not both.
 - `window_id` (string): The window whose focused block to close. It doesn't have to be the active window. Send this or block_id, not both.
 - `keep_last` (boolean): If true, fail rather than close the only block left in a window, counting floating layers. Ignored for detached blocks.
-- `undoable_for_secs` (integer): How many seconds to hold the block so that the calling client can bring it back with client.undo_close. Send it when a person closed the block. Zero, or leaving it out, closes at once. The server holds for at most 600 seconds, however many are asked for. It only has an effect for a client attached to the session, and for a block that is in a window and has started.
+- `undoable` (boolean): If true, hold the block for about a minute so that the calling client can bring it back with client.undo_close. Send it when a person closed the block. It only has an effect for a client attached to the session, and for a block that is in a window and has started.
 
 Result:
 
@@ -1266,8 +1246,8 @@ Result:
 Notes:
 
 - Send exactly one of `block_id` and `window_id`. If you send both, or neither, the call fails with `bad_request`.
-- The server sends `block_closed`, with `reason` set to `request`, when the block closes. If it was the last block in its window, the window closes too and the server sends `window_closed`.
-- If `undoable_for_secs` is above zero and the caller is a client attached to the session, the server instead keeps the block running, out of every window, for that many seconds, 600 at most, so that `client.undo_close` can put it back. The view changes at once, and `block_closed` arrives only once the block is freed. A block that is in no window, or is still starting, closes at once all the same.
+- The server sends `block_closed` when the block closes. If it was the last block in its window, the window closes too and the server sends `window_closed`.
+- If `undoable` is true and the caller is a client attached to the session, the server instead keeps the block running, out of every window, for about a minute, so that `client.undo_close` can put it back. The view changes at once, and `block_closed` arrives only once the block is freed. A block that is in no window, or is still starting, closes at once all the same.
 - If `keep_last` is true and the block is the only one left in its window, counting blocks in floating layers, the call fails with `bad_request` and closes nothing.
 - If the block's creator is still placing it, the call returns at once and the block closes when placement finishes.
 - On one connection, `block.close` waits for earlier requests that can change focus, such as `session.new_split` and `session.focus_block`, to finish. A close by `window_id` therefore closes the block those requests left focused.
@@ -1313,7 +1293,6 @@ An empty object, `{}`.
 Notes:
 
 - A client may send only `key`, `paste`, `mouse`, `wheel`, and `focus` events. Every other event type is sent only by the server. A `paste` event's `payload` is `{"text": "..."}`, and a `focus` event's `payload` is `{"action": "in"}` or `{"action": "out"}`.
-- Whether a paste submits depends on the program. If the program has turned on bracketed paste, the text arrives wrapped in markers and its newlines stay part of the text. Otherwise each newline becomes a carriage return, which submits the line. To paste and submit in one step that works either way, call the terminal's `input` method through `block.method` with the args `{"parts": [{"paste": "echo hello"}, {"key": "enter"}]}`. A paste event followed by a key event takes two calls, and other input can land between them.
 - The event goes straight to the block, so Lua key bindings never see it. To give key bindings the first chance at a key, use `client.key` instead.
 - On one connection, `block.event` calls run one at a time, in order with `client.key`, so the block receives events in the order you send them.
 - The call returns once the block has received the event, which may be before the block has finished acting on it.
@@ -1329,7 +1308,7 @@ Example arguments:
   "event": {
     "type": "paste",
     "payload": {
-      "text": "echo hello"
+      "text": "echo hello\n"
     }
   }
 }
@@ -1716,7 +1695,7 @@ Notes:
 
 - Bindings stack in layers, from bottom to top: your `defaults`, then the account's configuration file, then the scripts this client loaded with `client.set_script`, then your `overrides`.
 - A layer's `name` becomes the `source` of its bindings and of warnings about it. If a name is empty, contains a colon, or is used by another layer in either list, the call fails with `bad_request`.
-- The keymap is always the calling client's. `client_id` is optional, but if present it must name the calling client, or the call fails with `bad_request`. A top-level `bindings` list, which older servers accepted, also fails with `bad_request`. Send those bindings as a layer in `defaults` instead.
+- The keymap is always the calling client's, so a request that includes `client_id` fails with `bad_request`. So does a top-level `bindings` list, which older servers accepted. Send those bindings as a layer in `defaults` instead.
 - A key sequence such as ctrl+b followed by c is `["ctrl+b", "c"]` in `keys`. The configuration file writes it as `ctrl+b>c`, but the result always lists the keys separately. The server doesn't split an element such as `ctrl+b>c`. It treats it as a key it can't read.
 - Keys the server can read come back in their standard spelling. `cmd+d` and `cmd+[KeyD]` are still different keys: the first follows the keyboard layout and the second names a physical key.
 - A key spelling the server can't read is kept as written, in either list, so a newer client keeps its keys. Only a removal with the same spelling can take it off. A sequence with any such key is kept the same way.
@@ -1978,7 +1957,7 @@ An empty object, `{}`.
 
 Notes:
 
-- The label always belongs to the client that sends the request. `client_id` is optional, but if present it must name that client, or the call fails with `bad_request`.
+- The label always belongs to the client that sends the request. A request that includes `client_id` fails with `bad_request`.
 - The server removes whitespace from both ends of `label` before it checks the label, so a label of only spaces removes the current one.
 - A label longer than 64 bytes, or one that isn't valid UTF-8 or contains a control character, fails with `bad_request`. The message says which rule it breaks.
 - Labels don't have to be unique. Two clients with the same label are told apart by their IDs.
@@ -2022,7 +2001,7 @@ Result:
 
 Notes:
 
-- The scripts belong to this client and apply in every session it's attached to. A request that includes `session_id` fails with `bad_request`. `client_id` is optional, but if present it must name the calling client, or the call fails with `bad_request`.
+- The scripts belong to this client and apply in every session it's attached to. A request that includes `session_id` or `client_id` fails with `bad_request`.
 - If a script has a syntax error, raises an error, or runs longer than 5 seconds while it loads, the call fails with `bad_request`. The scripts loaded before keep running.
 - To see every key and key sequence the scripts bound to a function, call `client.keymap`. It reports each one as a binding for `client.key.forward`.
 - The keys that reach the scripts are fixed when they load. A function that a script binds later, while it runs, receives a key only if a function was already bound to that key or sequence when the scripts loaded.
@@ -2073,13 +2052,13 @@ Result:
 Notes:
 
 - The call reopens the caller's newest close that can still be undone, in whichever session it was. Each client has one history of closes for the whole server, and calling again reopens the one before. There is no redo.
-- A close can be undone only if it asked to be, with `undoable_for_secs` above zero. `block.close`, `session.close_window`, and `session.destroy` take it. Send it when a person closed something, with how many seconds they should be able to undo it for. The server holds for at most 600 seconds. A close without it can't be undone.
-- When an attached client closes a block with `block.close`, or a window with `session.close_window`, and sends `undoable_for_secs`, the server keeps the blocks running, out of every window, for that long, and sends `block_closed` only once it frees a block. Leaving the session frees the client's held blocks there at once.
-- When an attached client destroys a session with `session.destroy`, and sends `undoable_for_secs`, the server keeps the whole session, hidden, for that long. Undoing that brings the session back at its place in the session list, with the same ID, as it was. A `session_created` event announces it, and a `session_moved` event follows unless it is last. No client is attached to it, the caller included, and its blocks have no owner: attach to it as to a new session. The closes the caller could have undone in the session before it destroyed it are still its to undo, by calling again. Another client's are freed.
+- A close can be undone only if it asked to be, with `undoable` set to true. `block.close`, `session.close_window`, and `session.destroy` take it. Send it when a person closed something. A close without it can't be undone.
+- When an attached client closes a block with `block.close`, or a window with `session.close_window`, and sends `undoable`, the server keeps the blocks running, out of every window, for about a minute, and sends `block_closed` only once it frees a block. Leaving the session frees the client's held blocks there at once.
+- When an attached client destroys a session with `session.destroy`, and sends `undoable`, the server keeps the whole session, hidden, for about a minute. Undoing that brings the session back at its place in the session list, with the same ID, as it was. A `session_created` event announces it, and a `session_moved` event follows unless it is last. No client is attached to it, the caller included, and its blocks have no owner: attach to it as to a new session. The closes the caller could have undone in the session before it destroyed it are still its to undo, by calling again. Another client's are freed.
 - The blocks come back where they were, with the same block, split, layer, and window IDs, owned by the caller. A closed window comes back at its place in the window order.
 - Focus moves to what came back, for every client attached to the session. A reopened block becomes its window's focused block, its window becomes the active window, and a zoom on another block there ends. A reopened window becomes the active window, with the focus and zoom it had. A session comes back with the active window and focus it was destroyed with. The answer names the session, window, and block, so the client can show them, and the place becomes the newest in the caller's focus history.
 - The close ended the blocks' data streams with `block_closed`. Open them again.
-- If there is nothing left to reopen, the call fails with `not_found`. `client_id` is optional, but if present it must name the calling client, or the call fails with `bad_request`.
+- If there is nothing left to reopen, the call fails with `not_found`. A request that includes `client_id` fails with `bad_request`.
 
 Example arguments:
 
@@ -2780,7 +2759,6 @@ Result:
     - `state` (string, required): 'pending' until the HTTPS listener is ready, then 'available'. The server is reachable over the tailnet only when available. Treat a value you don't know as 'pending'.
     - `url` (string): The server's address on the tailnet, such as https://rex.tail1234.ts.net. Present once HTTPS is available and the device's name is known.
   - `control_url` (string): The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers.
-  - `outbound` (boolean): True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers.
 - `pairing` (object): The status of pairing: whether paired devices can reach the server, a device that is asking to pair, and the paired devices. Present only when the server can pair and the caller connected through the server's Unix socket or named pipe, where pairing is managed.
   - `state` (string, required): 'off' (no device is paired and no pairing window is open), 'starting' (coming online), or 'on' (paired devices can connect). Treat a value you don't know as 'starting'.
   - `error` (string): Why pairing couldn't come online, such as no network. Left out when there is no problem.
@@ -2921,7 +2899,6 @@ Result:
     - `state` (string, required): 'pending' until the HTTPS listener is ready, then 'available'. The server is reachable over the tailnet only when available. Treat a value you don't know as 'pending'.
     - `url` (string): The server's address on the tailnet, such as https://rex.tail1234.ts.net. Present once HTTPS is available and the device's name is known.
   - `control_url` (string): The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers.
-  - `outbound` (boolean): True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers.
 
 Notes:
 
@@ -2953,7 +2930,6 @@ Arguments:
 - `auth_key` (string): A Tailscale auth key that signs the device in without a browser. Used only when this call starts the device. Never logged or saved.
 - `advertise_tags` (array of strings or null): Tailscale tags, such as tag:rex, for the device to sign in with. Used only when this call starts the device. Needs allow_tailnet_members set to true.
 - `control_url` (string): The control server to sign in with if this call starts the device, such as https://headscale.example.com. If left out, the server uses its configured control server, or Tailscale's own.
-- `outbound` (boolean): True lets commands and apps on the server's machine connect to tailnet devices through the device, so the machine needs no Tailscale app. Off unless asked for. Applies on every call, even when the device is already on.
 
 Result:
 
@@ -2971,7 +2947,6 @@ Result:
     - `state` (string, required): 'pending' until the HTTPS listener is ready, then 'available'. The server is reachable over the tailnet only when available. Treat a value you don't know as 'pending'.
     - `url` (string): The server's address on the tailnet, such as https://rex.tail1234.ts.net. Present once HTTPS is available and the device's name is known.
   - `control_url` (string): The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers.
-  - `outbound` (boolean): True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers.
 
 Notes:
 
@@ -3034,7 +3009,6 @@ Result:
     - `state` (string, required): 'pending' until the HTTPS listener is ready, then 'available'. The server is reachable over the tailnet only when available. Treat a value you don't know as 'pending'.
     - `url` (string): The server's address on the tailnet, such as https://rex.tail1234.ts.net. Present once HTTPS is available and the device's name is known.
   - `control_url` (string): The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers.
-  - `outbound` (boolean): True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers.
 
 Notes:
 
@@ -3084,7 +3058,6 @@ Result:
     - `state` (string, required): 'pending' until the HTTPS listener is ready, then 'available'. The server is reachable over the tailnet only when available. Treat a value you don't know as 'pending'.
     - `url` (string): The server's address on the tailnet, such as https://rex.tail1234.ts.net. Present once HTTPS is available and the device's name is known.
   - `control_url` (string): The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers.
-  - `outbound` (boolean): True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers.
 
 Notes:
 
@@ -3129,7 +3102,6 @@ Result:
     - `state` (string, required): 'pending' until the HTTPS listener is ready, then 'available'. The server is reachable over the tailnet only when available. Treat a value you don't know as 'pending'.
     - `url` (string): The server's address on the tailnet, such as https://rex.tail1234.ts.net. Present once HTTPS is available and the device's name is known.
   - `control_url` (string): The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers.
-  - `outbound` (boolean): True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers.
 
 Notes:
 
@@ -3428,7 +3400,6 @@ Result:
       - `state` (string, required): 'pending' until the HTTPS listener is ready, then 'available'. The server is reachable over the tailnet only when available. Treat a value you don't know as 'pending'.
       - `url` (string): The server's address on the tailnet, such as https://rex.tail1234.ts.net. Present once HTTPS is available and the device's name is known.
     - `control_url` (string): The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers.
-    - `outbound` (boolean): True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers.
   - `pairing` (object): The status of pairing: whether paired devices can reach the server, a device that is asking to pair, and the paired devices. Present only when the server can pair and the caller connected through the server's Unix socket or named pipe, where pairing is managed.
     - `state` (string, required): 'off' (no device is paired and no pairing window is open), 'starting' (coming online), or 'on' (paired devices can connect). Treat a value you don't know as 'starting'.
     - `error` (string): Why pairing couldn't come online, such as no network. Left out when there is no problem.
@@ -3643,7 +3614,7 @@ Arguments:
 
 - `session_id` (string, required): The session to act on.
 - `window_id` (string or null): The window to close. Leave it out to close the active window. Every block in it closes too.
-- `undoable_for_secs` (integer): How many seconds to hold the window's blocks so that the calling client can bring the window back with client.undo_close. Send it when a person closed the window. Zero, or leaving it out, closes at once. The server holds for at most 600 seconds, however many are asked for. It only has an effect for a client attached to the session.
+- `undoable` (boolean): If true, hold the window's blocks for about a minute so that the calling client can bring the window back with client.undo_close. Send it when a person closed the window. It only has an effect for a client attached to the session.
 
 Result:
 
@@ -3652,7 +3623,7 @@ Result:
 Notes:
 
 - The server closes every block in the window, which ends the programs running in them. The call returns once the blocks have closed.
-- If `undoable_for_secs` is above zero and the caller is a client attached to the session, the server instead keeps the window's blocks running, out of every window, for that many seconds, 600 at most, so that `client.undo_close` can put the window back. `block_closed` arrives for each block only once it is freed.
+- If `undoable` is true and the caller is a client attached to the session, the server instead keeps the window's blocks running, out of every window, for about a minute, so that `client.undo_close` can put the window back. `block_closed` arrives for each block only once it is freed.
 - If the window was active, the window after it becomes active, or the one before it if it was last.
 - If the session doesn't exist, the call fails with `session_not_found`. If `window_id` names a window that isn't in the session, it fails with `not_found`. A window leaves the session as soon as a close starts, so closing the same window twice also fails with `not_found`.
 - If `window_id` is left out and the session has no windows, the call fails with `conflict`.
@@ -3754,7 +3725,6 @@ Result:
   - `host_id` (string): Identifies the machine and account the block runs as. If it equals your local server's host_id, the block sees the same files you do. Otherwise treat the block as remote.
   - `placement` (string, required): Whether the block is in a window: 'placed' or 'detached'. Treat a value you don't know as 'detached'.
   - `window_id` (string or null): The window the block is in. Left out when the block is detached.
-  - `layer_id` (string or null): The layer the block is in, as session.view and session.set_layer_state name it. Left out when the block is detached.
   - `owner` (string or null): The client that owns the block. Left out when the block has no owner.
 - `api` (object): The methods and events the block provides.
   - `events` (object): The block events, by name. Each value is a JSON Schema for the event's fields.
@@ -3797,7 +3767,6 @@ Example result:
     "host_id": "0e9d6c1f-4a3b-4a52-9c85-2f6d3f6f2f10",
     "placement": "placed",
     "window_id": "window:<uuid>",
-    "layer_id": "layer:<uuid>",
     "owner": "client:<uuid>"
   },
   "api": {
@@ -3827,7 +3796,7 @@ Destroy a session and close every block in it.
 Arguments:
 
 - `session_id` (string, required): The session to destroy. Every block in it closes.
-- `undoable_for_secs` (integer): How many seconds to hold the session, hidden, so that the calling client can bring it back with client.undo_close. Send it when a person destroyed the session. Zero, or leaving it out, closes at once. The server holds for at most 600 seconds, however many are asked for. It only has an effect for a client attached to the session, and for a session that has a window.
+- `undoable` (boolean): If true, hold the session for about a minute, hidden, so that the calling client can bring it back with client.undo_close. Send it when a person destroyed the session. It only has an effect for a client attached to the session, and for a session that has a window.
 
 Result:
 
@@ -3837,9 +3806,7 @@ Notes:
 
 - The server closes every window and block in the session. Closing a terminal hangs up the program running in it, as closing a terminal window does.
 - The call returns once the session has closed. `session_destroyed` is the last event about the session, though a `client_script_events_dropped` event for it can still follow.
-- If `undoable_for_secs` is above zero, the caller is attached to the session with `session.attach` or `session.bootstrap`, and the session has a window, the server instead keeps the session for that many seconds, 600 at most, hidden, with its blocks running, so that `client.undo_close` can bring it back. To every client it is destroyed all the same: every client is detached, `session_destroyed` goes out, and requests that name it fail with `session_not_found`.
-- A session kept for undo sends no `block_closed` events, either when it is destroyed or later when the server closes it for good. `session_destroyed` is always the last event about a session, so a client that tracks blocks should treat it as the close of every block in the session.
-- If `client.undo_close` brings the session back, the server sends `session_created` for it but no `block_created` events. Call `session.list_blocks` or `session.attach` to learn its blocks.
+- If `undoable` is true, the caller is attached to the session with `session.attach` or `session.bootstrap`, and the session has a window, the server instead keeps the session for about a minute, hidden, with its blocks running, so that `client.undo_close` can bring it back. To every client it is destroyed all the same: every client is detached, `session_destroyed` goes out, and requests that name it fail with `session_not_found`. No `block_closed` events go out, then or when the server closes the session for good.
 - The connection must be attached to the session, with `session.attach`, `session.bootstrap`, or `session.attach_all`, or the call fails with `conflict`.
 - If `session_id` names no session, the call fails with `session_not_found`.
 
@@ -4362,14 +4329,12 @@ Result:
   - `host_id` (string): Identifies the machine and account the block runs as. If it equals your local server's host_id, the block sees the same files you do. Otherwise treat the block as remote.
   - `placement` (string, required): Whether the block is in a window: 'placed' or 'detached'. Treat a value you don't know as 'detached'.
   - `window_id` (string or null): The window the block is in. Left out when the block is detached.
-  - `layer_id` (string or null): The layer the block is in, as session.view and session.set_layer_state name it. Left out when the block is detached.
   - `owner` (string or null): The client that owns the block. Left out when the block has no owner.
 
 Notes:
 
 - Treat a `placement` you don't recognize like `detached`. The block exists and you can call its methods, but don't assume where it is shown.
 - Blocks are sorted by `block_id`.
-- A placed block has a `window_id`, the window it is in, and a `layer_id`, the layer that holds it. A pane of the window's own layout is in the window's tiled layer. Pass `layer_id` to `session.set_layer_state` to hide or show a floating pane. A detached block has neither. Older servers leave `layer_id` out.
 - To see where each block sits in its window and which one has focus, call `session.view`.
 
 Example arguments:
@@ -4393,7 +4358,6 @@ Example result:
       "host_id": "0e9d6c1f-4a3b-4a52-9c85-2f6d3f6f2f10",
       "placement": "placed",
       "window_id": "window:<uuid>",
-      "layer_id": "layer:<uuid>",
       "owner": "client:<uuid>"
     },
     {
@@ -5286,7 +5250,7 @@ Result:
 Notes:
 
 - The window keeps its ID, label, layout, focused block and zoom, and its blocks keep their IDs and go on running. A terminal keeps its program and its scrollback.
-- The session the window leaves sends `window_closed` and a `block_closed` for each block, with `reason` set to `request`, as if the window had closed. The destination sends a `block_created` for each block and then `window_created`. A client that is attached to both sees the same IDs close in one and open in the other.
+- The session the window leaves sends `window_closed` and a `block_closed` for each block, as if the window had closed. The destination sends a `block_created` for each block and then `window_created`. A client that is attached to both sees the same IDs close in one and open in the other.
 - Streams opened on the window's blocks through the session it left end. Open them again through the destination session.
 - The calling client becomes the owner of the blocks if it is attached to the destination session. Otherwise they have no owner until a client claims them.
 - A program already running in a terminal keeps the `REX_SESSION` value it started with, which names the session the window left.
@@ -5502,7 +5466,6 @@ Result:
     - `kind` (string, required): What this is: session, window, block, or client. Skip a candidate whose kind you don't know.
     - `session_id` (string): The session's ID, or the ID of the session that holds the window or block. Left out for a client.
     - `window_id` (string): The window's ID, or the ID of the window that holds the block. Left out for sessions, clients, and detached blocks.
-    - `layer_id` (string): The layer that holds the block, as session.view and session.set_layer_state name it. Left out for everything but blocks, and for detached blocks.
     - `block_id` (string): The block's ID. Set only for blocks.
     - `client_id` (string): The client's ID. Set only for clients.
     - `label` (string, required): Its label, or an empty string if it has none.
@@ -5543,7 +5506,6 @@ Example result:
         "kind": "block",
         "session_id": "session:<uuid>",
         "window_id": "window:01234567-89ab-cdef-0123-456789abcde1",
-        "layer_id": "layer:<uuid>",
         "block_id": "block:<uuid>",
         "label": "shell",
         "where": "window 1"
@@ -5589,7 +5551,6 @@ Result:
     - `kind` (string, required): What this is: session, window, block, or client. Skip a candidate whose kind you don't know.
     - `session_id` (string): The session's ID, or the ID of the session that holds the window or block. Left out for a client.
     - `window_id` (string): The window's ID, or the ID of the window that holds the block. Left out for sessions, clients, and detached blocks.
-    - `layer_id` (string): The layer that holds the block, as session.view and session.set_layer_state name it. Left out for everything but blocks, and for detached blocks.
     - `block_id` (string): The block's ID. Set only for blocks.
     - `client_id` (string): The client's ID. Set only for clients.
     - `label` (string, required): Its label, or an empty string if it has none.
@@ -5600,7 +5561,6 @@ Result:
     - `kind` (string, required): What this is: session, window, block, or client. Skip a candidate whose kind you don't know.
     - `session_id` (string): The session's ID, or the ID of the session that holds the window or block. Left out for a client.
     - `window_id` (string): The window's ID, or the ID of the window that holds the block. Left out for sessions, clients, and detached blocks.
-    - `layer_id` (string): The layer that holds the block, as session.view and session.set_layer_state name it. Left out for everything but blocks, and for detached blocks.
     - `block_id` (string): The block's ID. Set only for blocks.
     - `client_id` (string): The client's ID. Set only for clients.
     - `label` (string, required): Its label, or an empty string if it has none.
@@ -5622,8 +5582,7 @@ Notes:
 - An empty session query selects the caller's session, or the only session if there's just one. With no sessions it's `not_found`, and with several it's `ambiguous`.
 - An empty window query selects the window that holds `context.block_id`. If that block isn't set or is detached, it selects the active window of the session being searched. If several sessions are searched, because neither `scope.session` nor the context names one, it's `ambiguous`, and `candidates` lists the sessions to choose from.
 - An empty block query selects `context.block_id` if that block is among those searched. Otherwise it selects the focused block of the window an empty window query would choose. With `scope.window`, it ignores `context.block_id` and selects that window's focused block.
-- A block candidate has a `layer_id`, the layer that holds the block. Pass it to `session.set_layer_state` to hide or show a floating pane you found by label, without reading `session.view`. A pane of the window's own layout is in the window's tiled layer. Older servers leave `layer_id` out.
-- Block searches include detached blocks, which are running but aren't placed in any window. They have no `window_id` or `layer_id`. `scope.window` leaves them out. A block's `where` reads `window 2` or `detached`. When several sessions are searched, it names the session too, as in `window 2 of work`, and a window's `where` reads `in work`.
+- Block searches include detached blocks, which are running but aren't placed in any window. `scope.window` leaves them out. A block's `where` reads `window 2` or `detached`. When several sessions are searched, it names the session too, as in `window 2 of work`, and a window's `where` reads `in work`.
 - To look up a connected client, such as Rex.app, set `kinds` to `["client"]`. A client query matches a full ID, a label, or the end of an ID, since clients have no positions. Every connected client is searched, unless `scope.session` limits the search to clients attached to that session.
 - An empty client query selects `context.client_id` if that client is among those searched. Otherwise it selects the only client that reported its kind as `app` when it connected, such as Rex.app. With no app it's `not_found`, and with several it's `ambiguous`.
 - `scope.window` is looked up among the sessions being searched. The call fails with `bad_request` if `kinds` includes `session` and `scope` is sent, even as an empty object, or if `scope.window` is set and `kinds` isn't just `block`. A query or scope that contains a control character, such as a newline, fails the same way.
@@ -5650,7 +5609,6 @@ Example result:
         "kind": "block",
         "session_id": "session:<uuid>",
         "window_id": "window:<uuid>",
-        "layer_id": "layer:<uuid>",
         "block_id": "block:<uuid>",
         "label": "shell",
         "where": "window 1"
@@ -5858,18 +5816,11 @@ Notes:
 
 ### `com.superlogical.terminal.format`
 
-Get the screen and scrollback as plain text, HTML, or escape sequences. To get only part of the terminal, set area. Its from and to are each 'cursor' or a point such as {"tag": "active", "x": 0, "y": 0}. The tag 'active' counts rows from the top of the live screen, 'screen' counts from the top of the scrollback, and 'history' covers only the scrollback. While a full-screen program runs, 'active' and 'screen' both mean the program's screen. Examples: {"area": {"from": {"tag": "active", "x": 0, "y": 0}}} returns only the live screen. {"area": {"to": "cursor"}, "trim": true, "unwrap": true} returns everything up to the cursor. {"area": {"from": {"tag": "active", "x": 0, "y": 0}, "to": {"tag": "active", "x": 39, "y": 23}, "rectangle": true}} returns the left 40 columns of the live screen.
+Get the screen and scrollback as plain text, HTML, or escape sequences.
 
 Arguments under `args`:
 
 - `format` (string): The format to return: 'text' for plain text, 'html' for HTML with inline styles, or 'vt' for escape sequences that redraw the screen with its colors and styles. Defaults to 'text'.
-- `area` (object or null): Return only this part of the terminal. If left out, the reply holds the whole scrollback and live screen. Both ends are included, and they may be given in either order. If from is left out, the area starts at the first cell of the scrollback. If to is left out, it ends at the last cell of the live screen. For example, {"from": {"tag": "active", "x": 0, "y": 0}} is only the live screen, and {"to": "cursor"} is everything up to the cursor. Older servers ignore area and return everything, so the reply may hold more than the area.
-  - `from` (string or object or null): The first cell, either 'cursor' or a point such as {"tag": "active", "x": 0, "y": 0}. If left out, the area starts at the first cell of the scrollback.
-    - `tag` (string): Where x and y count from. 'active' counts from the top left of the live screen. 'screen' counts from the first row of the scrollback and continues through the live screen. 'history' counts from the first row of the scrollback and ends at the last row above the live screen. While a full-screen program uses the alternate screen, 'active' and 'screen' both mean that program's screen, and 'history' has no rows.
-    - `x` (integer): The column, counted from 0 at the left edge.
-    - `y` (integer): The row, counted from 0 at the top.
-  - `to` (string or object or null): The last cell, either 'cursor' or a point such as {"tag": "active", "x": 79, "y": 23}. If left out, the area ends at the last cell of the live screen. It has the same fields as `area.from`.
-  - `rectangle` (boolean): If true, the area is the block of cells with from and to at opposite corners, such as one column of a full-screen program. If false or left out, the area is every cell from from to to, read like text.
 - `trim` (boolean): Remove spaces from the end of each line.
 - `unwrap` (boolean): Join lines that the terminal wrapped because they were too long, so each line of output is one line the program wrote.
 - `extra_charsets` (boolean): Include the selected character sets. Only used with the vt format.
@@ -5888,7 +5839,7 @@ Arguments under `args`:
 
 Result:
 
-- `content` (string, required): The screen and scrollback in the requested format, or only the area if the request set one. If id is set, this is only the first part.
+- `content` (string, required): The screen and scrollback in the requested format. If id is set, this is only the first part.
 - `id` (integer): Set only when more output remains. To read the rest, call blob_read with this id and with offset set to the length of content in bytes. A reply without id holds the whole output.
 - `total` (integer): The length of the whole output in bytes. Sent only when the request set max_bytes, and left out when it is 0.
 - `eof` (boolean): True if content is the whole output. Sent only when the request set max_bytes. Older servers never send it, so check id instead to tell whether more output remains.
@@ -5896,25 +5847,6 @@ Result:
 Notes:
 
 - Call it as `com.superlogical.terminal.format` with `session_id`, `block_id`, and this method's own arguments under `args`.
-
-### `com.superlogical.terminal.input`
-
-Send text, pastes, and key presses to the terminal in one write, so no other input can land between them. A paste followed by the enter key submits the text whether or not the program has turned on bracketed paste. If any part is of a kind this server does not know, the call fails and nothing is sent.
-
-Arguments under `args`:
-
-- `parts` (array of objects or null, required): What to send, in order. Each part has exactly one of text, paste, or key. All parts are sent in one write, so no other input can land between them.
-  - `text` (string or null): Text to send exactly as given, as write sends its data. It may contain escape sequences.
-  - `paste` (string or null): Text to send as a paste. If the program has turned on bracketed paste, the text is wrapped in paste markers. Otherwise each newline becomes a carriage return. Control characters that could act as commands are replaced with spaces.
-  - `key` (string or null): A key to press and release, such as enter or ctrl+c, written as in a key binding. It is encoded for the program's keyboard modes and does not trigger key bindings.
-
-Result:
-
-- `bytes_written` (integer, required): The number of bytes queued once every part was encoded.
-
-Notes:
-
-- Call it as `com.superlogical.terminal.input` with `session_id`, `block_id`, and this method's own arguments under `args`.
 
 ### `com.superlogical.terminal.input_mode`
 
