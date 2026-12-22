@@ -34,7 +34,8 @@ See [examples/project-workspace.ts](examples/project-workspace.ts) for a fuller 
 - Rex API revision **18** only. The SDK checks the revision in the handshake and fails with
   `RexUnsupportedApiRevision` on any other.
 - Verified against Rex `0.1.0-preview.21`.
-- Node.js 22.18 or newer; `effect` 4.1.
+- Node.js 22.18 or newer, or Bun (tested on 1.4.3), also in a `bun build --compile` executable;
+  `effect` 4.1.
 
 ## Rex terms
 

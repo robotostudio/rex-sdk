@@ -31,7 +31,7 @@
   },
   "dependencies": {
     "effect": "4.1.0",
-    "ws": "^8.22.0"
+    "ws-node": "npm:ws@^8.22.0"
   },
   "devDependencies": {
     "@earendil-works/pi-ai": "1.6.0",
@@ -40,8 +40,9 @@
     "@effect/ai-typesafe": "4.1.0",
     "@effect/platform-node": "4.1.0",
     "@types/node": "^26.6.5",
-    "@types/ws": "^8.18.2",
+    "@types/ws-node": "npm:@types/ws@^8.18.2",
     "ajv": "^8.20.0",
+    "bun": "1.4.3",
     "traits": "^0.5.14",
     "typebox": "1.3.27",
     "typescript": "~7.0.2",

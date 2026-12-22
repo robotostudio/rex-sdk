@@ -18,7 +18,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Duplex } from "node:stream";
 import { Effect, Schema } from "effect";
-import { WebSocket, WebSocketServer, type RawData } from "ws";
+import { WebSocket, WebSocketServer, type RawData } from "ws-node";
 import { rexWireValidators, rexWireViolation } from "./rex-wire-contract.ts";
 
 function rawDataBytes(data: RawData): Buffer {

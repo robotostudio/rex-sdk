@@ -27,7 +27,9 @@ import {
   Semaphore,
 } from "effect";
 import { Socket } from "effect/socket";
-import { WebSocket } from "ws";
+// `ws-node` is npm's `ws` under another name. Bun swaps an import of `ws` for its own WebSocket,
+// which ignores `createConnection` and so cannot dial a Unix socket.
+import { WebSocket } from "ws-node";
 import { RexConfig, type IRexConfig, rexConfigLayer } from "./rex-config.ts";
 import { ClientId } from "./rex-domain.ts";
 import {

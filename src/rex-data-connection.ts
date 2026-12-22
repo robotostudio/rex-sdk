@@ -12,7 +12,7 @@
  */
 import { Effect, Option, Scope } from "effect";
 import { Socket } from "effect/socket";
-import type { WebSocket } from "ws";
+import type { WebSocket } from "ws-node";
 import type { IRexConfig } from "./rex-config.ts";
 import { openRexWebSocket } from "./rex-control.ts";
 import { decodeRexDataHandshakeReply, encodeRexDataHello } from "./rex-data-codec.ts";
