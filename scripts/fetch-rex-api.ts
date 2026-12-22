@@ -1,9 +1,11 @@
 /**
  * Refreshes the server snapshots in `schema/` and `docs/research/` from a live Rex server.
  *
- * Usage: `vp run fetch:rex-api` (uses `REX_SERVER` or the default personal server). Run it only
- * when deliberately moving the SDK to a new server release, then run `vp run generate`, review
- * the diff, and update the API revision in `package.json` and `src/rex-config.ts` if it changed.
+ * Usage: `vp run fetch:rex-api` (uses `REX_SERVER` or the default personal server). A server
+ * describes only its newest revision, so point it at the stable Rex, not at a preview, and set
+ * `REX_API_REVISION` to that server's revision first. Run it only when deliberately moving the SDK
+ * to a new server release, then run `vp run generate`, review the diff, and update `rex` in
+ * `package.json`.
  *
  * Writes `schema/rex-api.json` (`GET /api/help`), `schema/rex-block-creators.json`
  * (`block_creator.list`), and `docs/research/rex-api-revision-<N>.md` (`GET /llms.txt`).
@@ -13,7 +15,12 @@ import { request } from "node:http";
 import { join } from "node:path";
 import { Console, Effect, FileSystem, Layer, Schema } from "effect";
 import { NodeFileSystem, NodeRuntime } from "@effect/platform-node";
-import { RexConfig, rexConfigLayerFromOptions, type IRexConfig } from "../src/rex-config.ts";
+import {
+  REX_API_REVISION,
+  RexConfig,
+  rexConfigLayerFromOptions,
+  type IRexConfig,
+} from "../src/rex-config.ts";
 import { RexControl, rexControlLayerWithoutDependencies } from "../src/rex-control.ts";
 
 class RexFetchError extends Schema.TaggedError<RexFetchError>()("RexFetchError", {
@@ -70,6 +77,12 @@ const fetchRexApi = Effect.gen(function* () {
   const version = yield* control.request("server.version", {});
   const creators = yield* control.request("block_creator.list", {});
   const { api_revision: revision } = yield* decodeApiRevision(version.payload);
+  if (revision !== REX_API_REVISION) {
+    return yield* new RexFetchError({
+      path: "/api/help",
+      message: `This Rex describes API revision ${revision}, but the SDK uses ${REX_API_REVISION}, so its snapshots would hold what the SDK cannot call. Fetch from the stable Rex, or change REX_API_REVISION first.`,
+    });
+  }
 
   yield* fileSystem.writeFileString(
     join(root, "schema/rex-api.json"),

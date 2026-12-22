@@ -1409,99 +1409,13 @@
             }
           },
           "format": {
-            "description": "Get the screen and scrollback as plain text, HTML, or escape sequences. To get only part of the terminal, set area. Its from and to are each 'cursor' or a point such as {\"tag\": \"active\", \"x\": 0, \"y\": 0}. The tag 'active' counts rows from the top of the live screen, 'screen' counts from the top of the scrollback, and 'history' covers only the scrollback. While a full-screen program runs, 'active' and 'screen' both mean the program's screen. Examples: {\"area\": {\"from\": {\"tag\": \"active\", \"x\": 0, \"y\": 0}}} returns only the live screen. {\"area\": {\"to\": \"cursor\"}, \"trim\": true, \"unwrap\": true} returns everything up to the cursor. {\"area\": {\"from\": {\"tag\": \"active\", \"x\": 0, \"y\": 0}, \"to\": {\"tag\": \"active\", \"x\": 39, \"y\": 23}, \"rectangle\": true}} returns the left 40 columns of the live screen.",
+            "description": "Get the screen and scrollback as plain text, HTML, or escape sequences.",
             "input_schema": {
               "type": "object",
               "properties": {
                 "format": {
                   "type": "string",
                   "description": "The format to return: 'text' for plain text, 'html' for HTML with inline styles, or 'vt' for escape sequences that redraw the screen with its colors and styles. Defaults to 'text'."
-                },
-                "area": {
-                  "type": [
-                    "null",
-                    "object"
-                  ],
-                  "properties": {
-                    "from": {
-                      "type": [
-                        "null",
-                        "string",
-                        "object"
-                      ],
-                      "description": "The first cell, either 'cursor' or a point such as {\"tag\": \"active\", \"x\": 0, \"y\": 0}. If left out, the area starts at the first cell of the scrollback.",
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "description": "A cell of the terminal. Either the string 'cursor', which is the cell the cursor is on, or an object such as {\"tag\": \"active\", \"x\": 0, \"y\": 0}."
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "tag": {
-                              "type": "string",
-                              "description": "Where x and y count from. 'active' counts from the top left of the live screen. 'screen' counts from the first row of the scrollback and continues through the live screen. 'history' counts from the first row of the scrollback and ends at the last row above the live screen. While a full-screen program uses the alternate screen, 'active' and 'screen' both mean that program's screen, and 'history' has no rows."
-                            },
-                            "x": {
-                              "type": "integer",
-                              "description": "The column, counted from 0 at the left edge.",
-                              "minimum": 0
-                            },
-                            "y": {
-                              "type": "integer",
-                              "description": "The row, counted from 0 at the top.",
-                              "minimum": 0
-                            }
-                          }
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "to": {
-                      "type": [
-                        "null",
-                        "string",
-                        "object"
-                      ],
-                      "description": "The last cell, either 'cursor' or a point such as {\"tag\": \"active\", \"x\": 79, \"y\": 23}. If left out, the area ends at the last cell of the live screen.",
-                      "anyOf": [
-                        {
-                          "type": "string",
-                          "description": "A cell of the terminal. Either the string 'cursor', which is the cell the cursor is on, or an object such as {\"tag\": \"active\", \"x\": 0, \"y\": 0}."
-                        },
-                        {
-                          "type": "object",
-                          "properties": {
-                            "tag": {
-                              "type": "string",
-                              "description": "Where x and y count from. 'active' counts from the top left of the live screen. 'screen' counts from the first row of the scrollback and continues through the live screen. 'history' counts from the first row of the scrollback and ends at the last row above the live screen. While a full-screen program uses the alternate screen, 'active' and 'screen' both mean that program's screen, and 'history' has no rows."
-                            },
-                            "x": {
-                              "type": "integer",
-                              "description": "The column, counted from 0 at the left edge.",
-                              "minimum": 0
-                            },
-                            "y": {
-                              "type": "integer",
-                              "description": "The row, counted from 0 at the top.",
-                              "minimum": 0
-                            }
-                          }
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "rectangle": {
-                      "type": "boolean",
-                      "description": "If true, the area is the block of cells with from and to at opposite corners, such as one column of a full-screen program. If false or left out, the area is every cell from from to to, read like text."
-                    }
-                  },
-                  "description": "Return only this part of the terminal. If left out, the reply holds the whole scrollback and live screen. Both ends are included, and they may be given in either order. If from is left out, the area starts at the first cell of the scrollback. If to is left out, it ends at the last cell of the live screen. For example, {\"from\": {\"tag\": \"active\", \"x\": 0, \"y\": 0}} is only the live screen, and {\"to\": \"cursor\"} is everything up to the cursor. Older servers ignore area and return everything, so the reply may hold more than the area.",
-                  "additionalProperties": false
                 },
                 "trim": {
                   "type": "boolean",
@@ -1571,7 +1485,7 @@
               "properties": {
                 "content": {
                   "type": "string",
-                  "description": "The screen and scrollback in the requested format, or only the area if the request set one. If id is set, this is only the first part."
+                  "description": "The screen and scrollback in the requested format. If id is set, this is only the first part."
                 },
                 "id": {
                   "type": "integer",
@@ -1589,65 +1503,6 @@
               },
               "required": [
                 "content"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "input": {
-            "description": "Send text, pastes, and key presses to the terminal in one write, so no other input can land between them. A paste followed by the enter key submits the text whether or not the program has turned on bracketed paste. If any part is of a kind this server does not know, the call fails and nothing is sent.",
-            "input_schema": {
-              "type": "object",
-              "properties": {
-                "parts": {
-                  "type": [
-                    "null",
-                    "array"
-                  ],
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "text": {
-                        "type": [
-                          "null",
-                          "string"
-                        ],
-                        "description": "Text to send exactly as given, as write sends its data. It may contain escape sequences."
-                      },
-                      "paste": {
-                        "type": [
-                          "null",
-                          "string"
-                        ],
-                        "description": "Text to send as a paste. If the program has turned on bracketed paste, the text is wrapped in paste markers. Otherwise each newline becomes a carriage return. Control characters that could act as commands are replaced with spaces."
-                      },
-                      "key": {
-                        "type": [
-                          "null",
-                          "string"
-                        ],
-                        "description": "A key to press and release, such as enter or ctrl+c, written as in a key binding. It is encoded for the program's keyboard modes and does not trigger key bindings."
-                      }
-                    },
-                    "additionalProperties": false
-                  },
-                  "description": "What to send, in order. Each part has exactly one of text, paste, or key. All parts are sent in one write, so no other input can land between them."
-                }
-              },
-              "required": [
-                "parts"
-              ],
-              "additionalProperties": false
-            },
-            "output_schema": {
-              "type": "object",
-              "properties": {
-                "bytes_written": {
-                  "type": "integer",
-                  "description": "The number of bytes queued once every part was encoded."
-                }
-              },
-              "required": [
-                "bytes_written"
               ],
               "additionalProperties": false
             }

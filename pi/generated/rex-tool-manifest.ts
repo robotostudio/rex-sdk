@@ -1291,67 +1291,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
         "format": {
           "type": "string"
         },
-        "area": {
-          "type": "object",
-          "properties": {
-            "from": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "tag": {
-                      "type": "string"
-                    },
-                    "x": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "y": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "additionalProperties": true
-                }
-              ]
-            },
-            "to": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "tag": {
-                      "type": "string"
-                    },
-                    "x": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "y": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "additionalProperties": true
-                }
-              ]
-            },
-            "rectangle": {
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": true
-        },
         "trim": {
           "type": "boolean"
         },
@@ -1576,16 +1515,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                       "type": "null"
                     }
                   ]
-                },
-                "outbound": {
-                  "anyOf": [
-                    {
-                      "type": "boolean"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
                 }
               },
               "required": [
@@ -1598,8 +1527,7 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                 "allowTailnetMembers",
                 "tags",
                 "https",
-                "controlUrl",
-                "outbound"
+                "controlUrl"
               ]
             },
             {
@@ -2234,9 +2162,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
         "controlUrl": {
           "type": "string"
         },
-        "outbound": {
-          "type": "boolean"
-        },
         "requestTimeoutMs": {
           "type": "number"
         }
@@ -2360,16 +2285,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                   "type": "null"
                 }
               ]
-            },
-            "outbound": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ]
             }
           },
           "required": [
@@ -2382,8 +2297,7 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
             "allowTailnetMembers",
             "tags",
             "https",
-            "controlUrl",
-            "outbound"
+            "controlUrl"
           ]
         }
       },
@@ -2523,16 +2437,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                   "type": "null"
                 }
               ]
-            },
-            "outbound": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ]
             }
           },
           "required": [
@@ -2545,8 +2449,7 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
             "allowTailnetMembers",
             "tags",
             "https",
-            "controlUrl",
-            "outbound"
+            "controlUrl"
           ]
         }
       },
@@ -2686,16 +2589,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                   "type": "null"
                 }
               ]
-            },
-            "outbound": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ]
             }
           },
           "required": [
@@ -2708,8 +2601,7 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
             "allowTailnetMembers",
             "tags",
             "https",
-            "controlUrl",
-            "outbound"
+            "controlUrl"
           ]
         }
       },
@@ -2849,16 +2741,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                   "type": "null"
                 }
               ]
-            },
-            "outbound": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ]
             }
           },
           "required": [
@@ -2871,8 +2753,7 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
             "allowTailnetMembers",
             "tags",
             "https",
-            "controlUrl",
-            "outbound"
+            "controlUrl"
           ]
         }
       },
@@ -3018,16 +2899,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                   "type": "null"
                 }
               ]
-            },
-            "outbound": {
-              "anyOf": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ]
             }
           },
           "required": [
@@ -3040,8 +2911,7 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
             "allowTailnetMembers",
             "tags",
             "https",
-            "controlUrl",
-            "outbound"
+            "controlUrl"
           ]
         }
       },
@@ -3969,10 +3839,8 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
         "sessionId": {
           "type": "string"
         },
-        "undoableForSecs": {
-          "type": "integer",
-          "minimum": -9007199254740991,
-          "maximum": 9007199254740991
+        "undoable": {
+          "type": "boolean"
         },
         "requestTimeoutMs": {
           "type": "number"
@@ -4138,16 +4006,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                   }
                 ]
               },
-              "layerId": {
-                "anyOf": [
-                  {
-                    "type": "string"
-                  },
-                  {
-                    "type": "null"
-                  }
-                ]
-              },
               "owner": {
                 "anyOf": [
                   {
@@ -4167,7 +4025,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
               "hostId",
               "placement",
               "windowId",
-              "layerId",
               "owner"
             ]
           }
@@ -4756,10 +4613,8 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
         "windowId": {
           "type": "string"
         },
-        "undoableForSecs": {
-          "type": "integer",
-          "minimum": -9007199254740991,
-          "maximum": 9007199254740991
+        "undoable": {
+          "type": "boolean"
         },
         "requestTimeoutMs": {
           "type": "number"
@@ -6261,16 +6116,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                 }
               ]
             },
-            "layerId": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
             "owner": {
               "anyOf": [
                 {
@@ -6290,7 +6135,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
             "hostId",
             "placement",
             "windowId",
-            "layerId",
             "owner"
           ]
         },
@@ -6468,10 +6312,8 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
         "keepLast": {
           "type": "boolean"
         },
-        "undoableForSecs": {
-          "type": "integer",
-          "minimum": -9007199254740991,
-          "maximum": 9007199254740991
+        "undoable": {
+          "type": "boolean"
         },
         "requestTimeoutMs": {
           "type": "number"
@@ -7202,64 +7044,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
     }
   },
   {
-    "name": "terminals_input",
-    "description": "Send text, pastes, and key presses to a terminal in one write; a paste part followed by an enter key part submits the text in any program.",
-    "annotations": {
-      "readOnlyHint": false,
-      "destructiveHint": false,
-      "openWorldHint": false
-    },
-    "parameters": {
-      "type": "object",
-      "properties": {
-        "parts": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "text": {
-                "type": "string"
-              },
-              "paste": {
-                "type": "string"
-              },
-              "key": {
-                "type": "string"
-              }
-            },
-            "additionalProperties": true
-          }
-        },
-        "sessionId": {
-          "type": "string"
-        },
-        "blockId": {
-          "type": "string"
-        },
-        "requestTimeoutMs": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "parts",
-        "sessionId",
-        "blockId"
-      ],
-      "additionalProperties": false
-    },
-    "outputSchema": {
-      "type": "object",
-      "properties": {
-        "bytesWritten": {
-          "type": "number"
-        }
-      },
-      "required": [
-        "bytesWritten"
-      ]
-    }
-  },
-  {
     "name": "terminals_format",
     "description": "The screen and scrollback as text, html, or vt, possibly only the first part. rex_terminals_read pages through the rest for you.",
     "annotations": {
@@ -7271,67 +7055,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
       "properties": {
         "format": {
           "type": "string"
-        },
-        "area": {
-          "type": "object",
-          "properties": {
-            "from": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "tag": {
-                      "type": "string"
-                    },
-                    "x": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "y": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "additionalProperties": true
-                }
-              ]
-            },
-            "to": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "object",
-                  "properties": {
-                    "tag": {
-                      "type": "string"
-                    },
-                    "x": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    },
-                    "y": {
-                      "type": "integer",
-                      "minimum": 0,
-                      "maximum": 9007199254740991
-                    }
-                  },
-                  "additionalProperties": true
-                }
-              ]
-            },
-            "rectangle": {
-              "type": "boolean"
-            }
-          },
-          "additionalProperties": true
         },
         "trim": {
           "type": "boolean"
@@ -11045,7 +10768,7 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
   },
   {
     "name": "clients_undoClose",
-    "description": "Reopen the pane, window, or session this client closed last, if that close set undoableForSecs.",
+    "description": "Reopen the pane, window, or session this client closed last, if that close set undoable.",
     "annotations": {
       "readOnlyHint": false,
       "destructiveHint": false,
@@ -11341,16 +11064,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                           }
                         ]
                       },
-                      "layerId": {
-                        "anyOf": [
-                          {
-                            "type": "string"
-                          },
-                          {
-                            "type": "null"
-                          }
-                        ]
-                      },
                       "blockId": {
                         "anyOf": [
                           {
@@ -11399,7 +11112,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                       "kind",
                       "sessionId",
                       "windowId",
-                      "layerId",
                       "blockId",
                       "clientId",
                       "label",
@@ -11441,16 +11153,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                       ]
                     },
                     "windowId": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "layerId": {
                       "anyOf": [
                         {
                           "type": "string"
@@ -11508,7 +11210,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                     "kind",
                     "sessionId",
                     "windowId",
-                    "layerId",
                     "blockId",
                     "clientId",
                     "label",
@@ -11629,16 +11330,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                       }
                     ]
                   },
-                  "layerId": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "blockId": {
                     "anyOf": [
                       {
@@ -11687,7 +11378,6 @@ export const rexToolManifest: readonly RexToolManifestEntry[] = [
                   "kind",
                   "sessionId",
                   "windowId",
-                  "layerId",
                   "blockId",
                   "clientId",
                   "label",

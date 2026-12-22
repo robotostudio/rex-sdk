@@ -31,9 +31,11 @@ See [examples/project-workspace.ts](examples/project-workspace.ts) for a fuller 
 
 ## Compatibility
 
-- Rex API revision **37** only. The SDK checks the revision in the handshake and fails with
-  `RexUnsupportedApiRevision` on any other.
-- Verified against Rex `1.0.2-preview.2`.
+- Rex `1.0.1` (the stable release) and newer. The live suite passes on `1.0.1` and on
+  `1.0.2-preview.2`.
+- The SDK uses Rex API revision **31**, the newest one that `1.0.1` speaks. A newer Rex still speaks
+  it, and translates its own messages to it. A Rex without it fails with `RexUnsupportedApiRevision`.
+- What Rex added after revision 31 is not in the SDK, such as the terminal's `input` method.
 - Node.js 22.18 or newer, or Bun (tested on 1.4.3), also in a `bun build --compile` executable;
   `effect` 4.1.
 
@@ -128,7 +130,7 @@ Each failure is a tagged error, so you can recover with `Effect.catchTag`:
   `RexConnectionLost` means the request may have run. The SDK never resends it; check the state
   first.
 - **Streams**: `RexEventsLost`, `RexDataRejected`, `RexBlockClosed`, `RexDataStreamFailed`.
-- **Contract**: `RexInvalidResponse`, when the server's answer doesn't match API revision 37.
+- **Contract**: `RexInvalidResponse`, when the server's answer doesn't match API revision 31.
 
 ## pi extension
 

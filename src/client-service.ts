@@ -79,7 +79,7 @@ export interface IClientService {
   readonly perform: RexMethodOperation<"client.perform">;
   /**
    * `client.undo_close`: reopens the pane, window, or session this client closed last, if that
-   * close set `undoableForSecs`.
+   * close set `undoable`.
    */
   readonly undoClose: RexNoInputOperation<"client.undo_close">;
   /** `client.reply`: answers a client_call_requested or client_perform_requested event. */

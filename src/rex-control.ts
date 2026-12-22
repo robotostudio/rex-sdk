@@ -388,8 +388,7 @@ export const makeRexControl = Effect.gen(function* () {
       ),
     );
 
-  const dial = Effect.gen(function* () {
-    const scope = yield* Scope.fork(layerScope, "sequential");
+  const openConnection = Effect.fnUntraced(function* (scope: Scope.Closeable) {
     const socket = yield* Socket.fromWebSocket(
       Effect.acquireRelease(
         Effect.sync(() => openRexWebSocket(config, "/api/control", "rex.control.v1", true)),
@@ -449,18 +448,15 @@ export const makeRexControl = Effect.gen(function* () {
         orElse: () =>
           Effect.fail(new RexHandshakeError(config.endpointDisplay, "no welcome arrived in time")),
       }),
-      Effect.onError(() => Scope.close(scope, Exit.void)),
     );
 
     if (welcome.protocol !== "rex.control.v1") {
-      yield* Scope.close(scope, Exit.void);
       return yield* new RexHandshakeError(
         config.endpointDisplay,
         `the server speaks ${welcome.protocol}`,
       );
     }
     if ((welcome.api_revision ?? 0) !== config.apiRevision) {
-      yield* Scope.close(scope, Exit.void);
       return yield* new RexUnsupportedApiRevision({
         endpoint: config.endpointDisplay,
         requiredRevision: config.apiRevision,
@@ -491,6 +487,11 @@ export const makeRexControl = Effect.gen(function* () {
     };
     yield* Effect.forkIn(readLoop(connection, reader, leftover), scope);
     return connection;
+  });
+
+  const dial = Effect.gen(function* () {
+    const scope = yield* Scope.fork(layerScope, "sequential");
+    return yield* openConnection(scope).pipe(Effect.onError(() => Scope.close(scope, Exit.void)));
   }).pipe(
     Effect.withSpan("RexControl.connect", {
       attributes: { "rex.endpoint": config.endpointDisplay },

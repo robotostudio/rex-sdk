@@ -1,6 +1,6 @@
 # `com.superlogical.terminal.blob_read` offsets (observed contract)
 
-The protocol guide documents `blob_read` (`rex-api-revision-37.md`) but not what it does with an
+The protocol guide documents `blob_read` (`rex-api-revision-31.md`) but not what it does with an
 `offset` that falls inside a character, or exactly how it measures `max_bytes`. This page records
 what a probe observed. It is **evidence, not a server snapshot**: recheck it on every Rex upgrade.
 

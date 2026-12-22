@@ -32,9 +32,9 @@
             "type": "boolean",
             "description": "If true, fail rather than close the only block left in a window, counting floating layers. Ignored for detached blocks."
           },
-          "undoable_for_secs": {
-            "type": "integer",
-            "description": "How many seconds to hold the block so that the calling client can bring it back with client.undo_close. Send it when a person closed the block. Zero, or leaving it out, closes at once. The server holds for at most 600 seconds, however many are asked for. It only has an effect for a client attached to the session, and for a block that is in a window and has started."
+          "undoable": {
+            "type": "boolean",
+            "description": "If true, hold the block for about a minute so that the calling client can bring it back with client.undo_close. Send it when a person closed the block. It only has an effect for a client attached to the session, and for a block that is in a window and has started."
           }
         },
         "required": [
@@ -65,8 +65,8 @@
       "response_example": "{\n  \"block_id\": \"block:<uuid>\",\n  \"revision\": 42\n}",
       "validation_notes": [
         "Send exactly one of `block_id` and `window_id`. If you send both, or neither, the call fails with `bad_request`.",
-        "The server sends `block_closed`, with `reason` set to `request`, when the block closes. If it was the last block in its window, the window closes too and the server sends `window_closed`.",
-        "If `undoable_for_secs` is above zero and the caller is a client attached to the session, the server instead keeps the block running, out of every window, for that many seconds, 600 at most, so that `client.undo_close` can put it back. The view changes at once, and `block_closed` arrives only once the block is freed. A block that is in no window, or is still starting, closes at once all the same.",
+        "The server sends `block_closed` when the block closes. If it was the last block in its window, the window closes too and the server sends `window_closed`.",
+        "If `undoable` is true and the caller is a client attached to the session, the server instead keeps the block running, out of every window, for about a minute, so that `client.undo_close` can put it back. The view changes at once, and `block_closed` arrives only once the block is freed. A block that is in no window, or is still starting, closes at once all the same.",
         "If `keep_last` is true and the block is the only one left in its window, counting blocks in floating layers, the call fails with `bad_request` and closes nothing.",
         "If the block's creator is still placing it, the call returns at once and the block closes when placement finishes.",
         "On one connection, `block.close` waits for earlier requests that can change focus, such as `session.new_split` and `session.focus_block`, to finish. A close by `window_id` therefore closes the block those requests left focused.",
@@ -118,11 +118,10 @@
         "type": "object",
         "additionalProperties": false
       },
-      "request_example": "{\n  \"session_id\": \"session:<uuid>\",\n  \"block_id\": \"block:<uuid>\",\n  \"event\": {\n    \"type\": \"paste\",\n    \"payload\": {\n      \"text\": \"echo hello\"\n    }\n  }\n}",
+      "request_example": "{\n  \"session_id\": \"session:<uuid>\",\n  \"block_id\": \"block:<uuid>\",\n  \"event\": {\n    \"type\": \"paste\",\n    \"payload\": {\n      \"text\": \"echo hello\\n\"\n    }\n  }\n}",
       "response_example": "{}",
       "validation_notes": [
         "A client may send only `key`, `paste`, `mouse`, `wheel`, and `focus` events. Every other event type is sent only by the server. A `paste` event's `payload` is `{\"text\": \"...\"}`, and a `focus` event's `payload` is `{\"action\": \"in\"}` or `{\"action\": \"out\"}`.",
-        "Whether a paste submits depends on the program. If the program has turned on bracketed paste, the text arrives wrapped in markers and its newlines stay part of the text. Otherwise each newline becomes a carriage return, which submits the line. To paste and submit in one step that works either way, call the terminal's `input` method through `block.method` with the args `{\"parts\": [{\"paste\": \"echo hello\"}, {\"key\": \"enter\"}]}`. A paste event followed by a key event takes two calls, and other input can land between them.",
         "The event goes straight to the block, so Lua key bindings never see it. To give key bindings the first chance at a key, use `client.key` instead.",
         "On one connection, `block.event` calls run one at a time, in order with `client.key`, so the block receives events in the order you send them.",
         "The call returns once the block has received the event, which may be before the block has finished acting on it.",
@@ -1498,7 +1497,7 @@
       "validation_notes": [
         "Bindings stack in layers, from bottom to top: your `defaults`, then the account's configuration file, then the scripts this client loaded with `client.set_script`, then your `overrides`.",
         "A layer's `name` becomes the `source` of its bindings and of warnings about it. If a name is empty, contains a colon, or is used by another layer in either list, the call fails with `bad_request`.",
-        "The keymap is always the calling client's. `client_id` is optional, but if present it must name the calling client, or the call fails with `bad_request`. A top-level `bindings` list, which older servers accepted, also fails with `bad_request`. Send those bindings as a layer in `defaults` instead.",
+        "The keymap is always the calling client's, so a request that includes `client_id` fails with `bad_request`. So does a top-level `bindings` list, which older servers accepted. Send those bindings as a layer in `defaults` instead.",
         "A key sequence such as ctrl+b followed by c is `[\"ctrl+b\", \"c\"]` in `keys`. The configuration file writes it as `ctrl+b>c`, but the result always lists the keys separately. The server doesn't split an element such as `ctrl+b>c`. It treats it as a key it can't read.",
         "Keys the server can read come back in their standard spelling. `cmd+d` and `cmd+[KeyD]` are still different keys: the first follows the keyboard layout and the second names a physical key.",
         "A key spelling the server can't read is kept as written, in either list, so a newer client keeps its keys. Only a removal with the same spelling can take it off. A sequence with any such key is kept the same way.",
@@ -1894,7 +1893,7 @@
       "request_example": "{\"label\": \"studio\"}",
       "response_example": "{}",
       "validation_notes": [
-        "The label always belongs to the client that sends the request. `client_id` is optional, but if present it must name that client, or the call fails with `bad_request`.",
+        "The label always belongs to the client that sends the request. A request that includes `client_id` fails with `bad_request`.",
         "The server removes whitespace from both ends of `label` before it checks the label, so a label of only spaces removes the current one.",
         "A label longer than 64 bytes, or one that isn't valid UTF-8 or contains a control character, fails with `bad_request`. The message says which rule it breaks.",
         "Labels don't have to be unique. Two clients with the same label are told apart by their IDs.",
@@ -1952,7 +1951,7 @@
             ],
             "items": {
               "type": "string",
-              "description": "A key binding: modifiers, then a key, joined with +, such as ctrl+n or cmd+left. The modifiers are ctrl, alt, shift, and cmd, always in that order. A bracketed key, as in ctrl+[KeyN], names a key by its position, using its W3C KeyboardEvent code. Other keys follow the keyboard layout. A key that types no character is written by name, such as enter, left, f5, or browser_back."
+              "description": "A key binding: modifiers, then a key, joined with +, such as ctrl+n or cmd+left. The modifiers are ctrl, alt, shift, and cmd, always in that order. A bracketed key, as in ctrl+[KeyN], names a key by its position, using its W3C KeyboardEvent code. Other keys follow the keyboard layout."
             },
             "description": "The single keys the scripts bind to Lua functions. A key sent alone reaches the scripts only if it's listed here and pressed or repeating. Key sequences aren't listed."
           },
@@ -2007,7 +2006,7 @@
       "request_example": "{\n  \"scripts\": [\n    {\n      \"name\": \"init.lua\",\n      \"source\": \"rex.bind(\\\"ctrl+g\\\", function(ctx, ev)\\n  rex.session.set_label{ label = \\\"work\\\" }\\n  return true\\nend)\\nrex.bind(\\\"ctrl+hoem\\\", \\\"pane.zoom\\\")\"\n    }\n  ]\n}",
       "response_example": "{\n  \"bindings\": [\"ctrl+g\"],\n  \"diagnostics\": [\n    {\"severity\": \"error\", \"source\": \"init.lua:5\", \"message\": \"unknown key \\\"hoem\\\"\"}\n  ]\n}",
       "validation_notes": [
-        "The scripts belong to this client and apply in every session it's attached to. A request that includes `session_id` fails with `bad_request`. `client_id` is optional, but if present it must name the calling client, or the call fails with `bad_request`.",
+        "The scripts belong to this client and apply in every session it's attached to. A request that includes `session_id` or `client_id` fails with `bad_request`.",
         "If a script has a syntax error, raises an error, or runs longer than 5 seconds while it loads, the call fails with `bad_request`. The scripts loaded before keep running.",
         "To see every key and key sequence the scripts bound to a function, call `client.keymap`. It reports each one as a binding for `client.key.forward`.",
         "The keys that reach the scripts are fixed when they load. A function that a script binds later, while it runs, receives a key only if a function was already bound to that key or sequence when the scripts loaded.",
@@ -2047,13 +2046,13 @@
       "response_example": "{}",
       "validation_notes": [
         "The call reopens the caller's newest close that can still be undone, in whichever session it was. Each client has one history of closes for the whole server, and calling again reopens the one before. There is no redo.",
-        "A close can be undone only if it asked to be, with `undoable_for_secs` above zero. `block.close`, `session.close_window`, and `session.destroy` take it. Send it when a person closed something, with how many seconds they should be able to undo it for. The server holds for at most 600 seconds. A close without it can't be undone.",
-        "When an attached client closes a block with `block.close`, or a window with `session.close_window`, and sends `undoable_for_secs`, the server keeps the blocks running, out of every window, for that long, and sends `block_closed` only once it frees a block. Leaving the session frees the client's held blocks there at once.",
-        "When an attached client destroys a session with `session.destroy`, and sends `undoable_for_secs`, the server keeps the whole session, hidden, for that long. Undoing that brings the session back at its place in the session list, with the same ID, as it was. A `session_created` event announces it, and a `session_moved` event follows unless it is last. No client is attached to it, the caller included, and its blocks have no owner: attach to it as to a new session. The closes the caller could have undone in the session before it destroyed it are still its to undo, by calling again. Another client's are freed.",
+        "A close can be undone only if it asked to be, with `undoable` set to true. `block.close`, `session.close_window`, and `session.destroy` take it. Send it when a person closed something. A close without it can't be undone.",
+        "When an attached client closes a block with `block.close`, or a window with `session.close_window`, and sends `undoable`, the server keeps the blocks running, out of every window, for about a minute, and sends `block_closed` only once it frees a block. Leaving the session frees the client's held blocks there at once.",
+        "When an attached client destroys a session with `session.destroy`, and sends `undoable`, the server keeps the whole session, hidden, for about a minute. Undoing that brings the session back at its place in the session list, with the same ID, as it was. A `session_created` event announces it, and a `session_moved` event follows unless it is last. No client is attached to it, the caller included, and its blocks have no owner: attach to it as to a new session. The closes the caller could have undone in the session before it destroyed it are still its to undo, by calling again. Another client's are freed.",
         "The blocks come back where they were, with the same block, split, layer, and window IDs, owned by the caller. A closed window comes back at its place in the window order.",
         "Focus moves to what came back, for every client attached to the session. A reopened block becomes its window's focused block, its window becomes the active window, and a zoom on another block there ends. A reopened window becomes the active window, with the focus and zoom it had. A session comes back with the active window and focus it was destroyed with. The answer names the session, window, and block, so the client can show them, and the place becomes the newest in the caller's focus history.",
         "The close ended the blocks' data streams with `block_closed`. Open them again.",
-        "If there is nothing left to reopen, the call fails with `not_found`. `client_id` is optional, but if present it must name the calling client, or the call fails with `bad_request`."
+        "If there is nothing left to reopen, the call fails with `not_found`. A request that includes `client_id` fails with `bad_request`."
       ]
     },
     {
@@ -3457,10 +3456,6 @@
               "control_url": {
                 "type": "string",
                 "description": "The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers."
-              },
-              "outbound": {
-                "type": "boolean",
-                "description": "True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers."
               }
             },
             "description": "The status of built-in Tailscale. Present only when the server can run it.",
@@ -3766,10 +3761,6 @@
               "control_url": {
                 "type": "string",
                 "description": "The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers."
-              },
-              "outbound": {
-                "type": "boolean",
-                "description": "True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers."
               }
             },
             "description": "The status of built-in Tailscale after the call.",
@@ -3829,10 +3820,6 @@
           "control_url": {
             "type": "string",
             "description": "The control server to sign in with if this call starts the device, such as https://headscale.example.com. If left out, the server uses its configured control server, or Tailscale's own."
-          },
-          "outbound": {
-            "type": "boolean",
-            "description": "True lets commands and apps on the server's machine connect to tailnet devices through the device, so the machine needs no Tailscale app. Off unless asked for. Applies on every call, even when the device is already on."
           }
         },
         "required": [
@@ -3915,10 +3902,6 @@
               "control_url": {
                 "type": "string",
                 "description": "The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers."
-              },
-              "outbound": {
-                "type": "boolean",
-                "description": "True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers."
               }
             },
             "description": "The status of built-in Tailscale after the call.",
@@ -4036,10 +4019,6 @@
               "control_url": {
                 "type": "string",
                 "description": "The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers."
-              },
-              "outbound": {
-                "type": "boolean",
-                "description": "True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers."
               }
             },
             "description": "The status of built-in Tailscale after the call. auth_url holds the sign-in link if it is ready.",
@@ -4151,10 +4130,6 @@
               "control_url": {
                 "type": "string",
                 "description": "The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers."
-              },
-              "outbound": {
-                "type": "boolean",
-                "description": "True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers."
               }
             },
             "description": "The status of built-in Tailscale after the call.",
@@ -4274,10 +4249,6 @@
               "control_url": {
                 "type": "string",
                 "description": "The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers."
-              },
-              "outbound": {
-                "type": "boolean",
-                "description": "True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers."
               }
             },
             "description": "The status of built-in Tailscale after the call. dns_name may still show the old name.",
@@ -5001,10 +4972,6 @@
                   "control_url": {
                     "type": "string",
                     "description": "The control server the device uses, such as a Headscale server. Left out for Tailscale's own, while built-in Tailscale is off, and by older servers."
-                  },
-                  "outbound": {
-                    "type": "boolean",
-                    "description": "True if commands and apps on the server's machine may connect to tailnet devices through the device. Left out when that's off, while built-in Tailscale is off, and by older servers."
                   }
                 },
                 "description": "The status of built-in Tailscale. Present only when the server can run it.",
@@ -5915,9 +5882,9 @@
             ],
             "description": "The window to close. Leave it out to close the active window. Every block in it closes too."
           },
-          "undoable_for_secs": {
-            "type": "integer",
-            "description": "How many seconds to hold the window's blocks so that the calling client can bring the window back with client.undo_close. Send it when a person closed the window. Zero, or leaving it out, closes at once. The server holds for at most 600 seconds, however many are asked for. It only has an effect for a client attached to the session."
+          "undoable": {
+            "type": "boolean",
+            "description": "If true, hold the window's blocks for about a minute so that the calling client can bring the window back with client.undo_close. Send it when a person closed the window. It only has an effect for a client attached to the session."
           }
         },
         "required": [
@@ -5943,7 +5910,7 @@
       "response_example": "{\"revision\": 42}",
       "validation_notes": [
         "The server closes every block in the window, which ends the programs running in them. The call returns once the blocks have closed.",
-        "If `undoable_for_secs` is above zero and the caller is a client attached to the session, the server instead keeps the window's blocks running, out of every window, for that many seconds, 600 at most, so that `client.undo_close` can put the window back. `block_closed` arrives for each block only once it is freed.",
+        "If `undoable` is true and the caller is a client attached to the session, the server instead keeps the window's blocks running, out of every window, for about a minute, so that `client.undo_close` can put the window back. `block_closed` arrives for each block only once it is freed.",
         "If the window was active, the window after it becomes active, or the one before it if it was last.",
         "If the session doesn't exist, the call fails with `session_not_found`. If `window_id` names a window that isn't in the session, it fails with `not_found`. A window leaves the session as soon as a close starts, so closing the same window twice also fails with `not_found`.",
         "If `window_id` is left out and the session has no windows, the call fails with `conflict`."
@@ -6122,13 +6089,6 @@
                 ],
                 "description": "The window the block is in. Left out when the block is detached."
               },
-              "layer_id": {
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "description": "The layer the block is in, as session.view and session.set_layer_state name it. Left out when the block is detached."
-              },
               "owner": {
                 "type": [
                   "string",
@@ -6228,7 +6188,7 @@
         "additionalProperties": false
       },
       "request_example": "{\n  \"session_id\": \"session:<uuid>\",\n  \"block_id\": \"block:<uuid>\"\n}",
-      "response_example": "{\n  \"block\": {\n    \"block_id\": \"block:<uuid>\",\n    \"label\": \"shell\",\n    \"creator_name\": \"com.superlogical.terminal\",\n    \"flavor\": \"com.superlogical.terminal.shell\",\n    \"host_id\": \"0e9d6c1f-4a3b-4a52-9c85-2f6d3f6f2f10\",\n    \"placement\": \"placed\",\n    \"window_id\": \"window:<uuid>\",\n    \"layer_id\": \"layer:<uuid>\",\n    \"owner\": \"client:<uuid>\"\n  },\n  \"api\": {\n    \"methods\": {\n      \"title\": {\n        \"description\": \"Get the terminal's title and the process that set it.\",\n        \"input_schema\": {\"type\": \"object\"},\n        \"output_schema\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"title\": {\"type\": \"string\"}\n          }\n        }\n      }\n    },\n    \"events\": {\n      \"bell\": {\"type\": \"object\"}\n    }\n  }\n}",
+      "response_example": "{\n  \"block\": {\n    \"block_id\": \"block:<uuid>\",\n    \"label\": \"shell\",\n    \"creator_name\": \"com.superlogical.terminal\",\n    \"flavor\": \"com.superlogical.terminal.shell\",\n    \"host_id\": \"0e9d6c1f-4a3b-4a52-9c85-2f6d3f6f2f10\",\n    \"placement\": \"placed\",\n    \"window_id\": \"window:<uuid>\",\n    \"owner\": \"client:<uuid>\"\n  },\n  \"api\": {\n    \"methods\": {\n      \"title\": {\n        \"description\": \"Get the terminal's title and the process that set it.\",\n        \"input_schema\": {\"type\": \"object\"},\n        \"output_schema\": {\n          \"type\": \"object\",\n          \"properties\": {\n            \"title\": {\"type\": \"string\"}\n          }\n        }\n      }\n    },\n    \"events\": {\n      \"bell\": {\"type\": \"object\"}\n    }\n  }\n}",
       "validation_notes": [
         "`api` lists the methods and events the block provides, in the same form as `block_creator.list`. Call a method as `<creator>.<method>` with `session_id`, `block_id`, and its arguments under `args`.",
         "If `block_id` names a block that isn't in the session, or one that is closing, the call fails with `not_found`."
@@ -6247,9 +6207,9 @@
             "type": "string",
             "description": "The session to destroy. Every block in it closes."
           },
-          "undoable_for_secs": {
-            "type": "integer",
-            "description": "How many seconds to hold the session, hidden, so that the calling client can bring it back with client.undo_close. Send it when a person destroyed the session. Zero, or leaving it out, closes at once. The server holds for at most 600 seconds, however many are asked for. It only has an effect for a client attached to the session, and for a session that has a window."
+          "undoable": {
+            "type": "boolean",
+            "description": "If true, hold the session for about a minute, hidden, so that the calling client can bring it back with client.undo_close. Send it when a person destroyed the session. It only has an effect for a client attached to the session, and for a session that has a window."
           }
         },
         "required": [
@@ -6266,9 +6226,7 @@
       "validation_notes": [
         "The server closes every window and block in the session. Closing a terminal hangs up the program running in it, as closing a terminal window does.",
         "The call returns once the session has closed. `session_destroyed` is the last event about the session, though a `client_script_events_dropped` event for it can still follow.",
-        "If `undoable_for_secs` is above zero, the caller is attached to the session with `session.attach` or `session.bootstrap`, and the session has a window, the server instead keeps the session for that many seconds, 600 at most, hidden, with its blocks running, so that `client.undo_close` can bring it back. To every client it is destroyed all the same: every client is detached, `session_destroyed` goes out, and requests that name it fail with `session_not_found`.",
-        "A session kept for undo sends no `block_closed` events, either when it is destroyed or later when the server closes it for good. `session_destroyed` is always the last event about a session, so a client that tracks blocks should treat it as the close of every block in the session.",
-        "If `client.undo_close` brings the session back, the server sends `session_created` for it but no `block_created` events. Call `session.list_blocks` or `session.attach` to learn its blocks.",
+        "If `undoable` is true, the caller is attached to the session with `session.attach` or `session.bootstrap`, and the session has a window, the server instead keeps the session for about a minute, hidden, with its blocks running, so that `client.undo_close` can bring it back. To every client it is destroyed all the same: every client is detached, `session_destroyed` goes out, and requests that name it fail with `session_not_found`. No `block_closed` events go out, then or when the server closes the session for good.",
         "The connection must be attached to the session, with `session.attach`, `session.bootstrap`, or `session.attach_all`, or the call fails with `conflict`.",
         "If `session_id` names no session, the call fails with `session_not_found`."
       ]
@@ -7016,13 +6974,6 @@
                   ],
                   "description": "The window the block is in. Left out when the block is detached."
                 },
-                "layer_id": {
-                  "type": [
-                    "string",
-                    "null"
-                  ],
-                  "description": "The layer the block is in, as session.view and session.set_layer_state name it. Left out when the block is detached."
-                },
                 "owner": {
                   "type": [
                     "string",
@@ -7047,11 +6998,10 @@
         "additionalProperties": false
       },
       "request_example": "{\n  \"session_id\": \"session:<uuid>\"\n}",
-      "response_example": "{\n  \"blocks\": [\n    {\n      \"block_id\": \"block:01234567-89ab-cdef-0123-456789abcde1\",\n      \"label\": \"shell\",\n      \"creator_name\": \"com.superlogical.terminal\",\n      \"flavor\": \"com.superlogical.terminal.shell\",\n      \"host_id\": \"0e9d6c1f-4a3b-4a52-9c85-2f6d3f6f2f10\",\n      \"placement\": \"placed\",\n      \"window_id\": \"window:<uuid>\",\n      \"layer_id\": \"layer:<uuid>\",\n      \"owner\": \"client:<uuid>\"\n    },\n    {\n      \"block_id\": \"block:01234567-89ab-cdef-0123-456789abcde2\",\n      \"label\": \"logs\",\n      \"creator_name\": \"com.superlogical.terminal\",\n      \"flavor\": \"com.superlogical.terminal.shell\",\n      \"host_id\": \"0e9d6c1f-4a3b-4a52-9c85-2f6d3f6f2f10\",\n      \"placement\": \"detached\"\n    }\n  ]\n}",
+      "response_example": "{\n  \"blocks\": [\n    {\n      \"block_id\": \"block:01234567-89ab-cdef-0123-456789abcde1\",\n      \"label\": \"shell\",\n      \"creator_name\": \"com.superlogical.terminal\",\n      \"flavor\": \"com.superlogical.terminal.shell\",\n      \"host_id\": \"0e9d6c1f-4a3b-4a52-9c85-2f6d3f6f2f10\",\n      \"placement\": \"placed\",\n      \"window_id\": \"window:<uuid>\",\n      \"owner\": \"client:<uuid>\"\n    },\n    {\n      \"block_id\": \"block:01234567-89ab-cdef-0123-456789abcde2\",\n      \"label\": \"logs\",\n      \"creator_name\": \"com.superlogical.terminal\",\n      \"flavor\": \"com.superlogical.terminal.shell\",\n      \"host_id\": \"0e9d6c1f-4a3b-4a52-9c85-2f6d3f6f2f10\",\n      \"placement\": \"detached\"\n    }\n  ]\n}",
       "validation_notes": [
         "Treat a `placement` you don't recognize like `detached`. The block exists and you can call its methods, but don't assume where it is shown.",
         "Blocks are sorted by `block_id`.",
-        "A placed block has a `window_id`, the window it is in, and a `layer_id`, the layer that holds it. A pane of the window's own layout is in the window's tiled layer. Pass `layer_id` to `session.set_layer_state` to hide or show a floating pane. A detached block has neither. Older servers leave `layer_id` out.",
         "To see where each block sits in its window and which one has focus, call `session.view`."
       ]
     },
@@ -8578,7 +8528,7 @@
       "response_example": "{\"revision\": 42, \"to_revision\": 7}",
       "validation_notes": [
         "The window keeps its ID, label, layout, focused block and zoom, and its blocks keep their IDs and go on running. A terminal keeps its program and its scrollback.",
-        "The session the window leaves sends `window_closed` and a `block_closed` for each block, with `reason` set to `request`, as if the window had closed. The destination sends a `block_created` for each block and then `window_created`. A client that is attached to both sees the same IDs close in one and open in the other.",
+        "The session the window leaves sends `window_closed` and a `block_closed` for each block, as if the window had closed. The destination sends a `block_created` for each block and then `window_created`. A client that is attached to both sees the same IDs close in one and open in the other.",
         "Streams opened on the window's blocks through the session it left end. Open them again through the destination session.",
         "The calling client becomes the owner of the blocks if it is attached to the destination session. Otherwise they have no owner until a client claims them.",
         "A program already running in a terminal keeps the `REX_SESSION` value it started with, which names the session the window left.",
@@ -9043,10 +8993,6 @@
                       "type": "string",
                       "description": "The window's ID, or the ID of the window that holds the block. Left out for sessions, clients, and detached blocks."
                     },
-                    "layer_id": {
-                      "type": "string",
-                      "description": "The layer that holds the block, as session.view and session.set_layer_state name it. Left out for everything but blocks, and for detached blocks."
-                    },
                     "block_id": {
                       "type": "string",
                       "description": "The block's ID. Set only for blocks."
@@ -9092,7 +9038,7 @@
         "additionalProperties": false
       },
       "request_example": "{\n  \"kinds\": [\"block\", \"window\"],\n  \"prefix\": \"s\",\n  \"context\": { \"block_id\": \"block:<uuid>\" }\n}",
-      "response_example": "{\n  \"completions\": [\n    {\n      \"value\": \"shell\",\n      \"form\": \"label\",\n      \"target\": {\n        \"kind\": \"block\",\n        \"session_id\": \"session:<uuid>\",\n        \"window_id\": \"window:01234567-89ab-cdef-0123-456789abcde1\",\n        \"layer_id\": \"layer:<uuid>\",\n        \"block_id\": \"block:<uuid>\",\n        \"label\": \"shell\",\n        \"where\": \"window 1\"\n      }\n    },\n    {\n      \"value\": \"server\",\n      \"form\": \"label\",\n      \"target\": {\n        \"kind\": \"window\",\n        \"session_id\": \"session:<uuid>\",\n        \"window_id\": \"window:01234567-89ab-cdef-0123-456789abcde2\",\n        \"label\": \"server\",\n        \"ordinal\": 2\n      }\n    }\n  ]\n}",
+      "response_example": "{\n  \"completions\": [\n    {\n      \"value\": \"shell\",\n      \"form\": \"label\",\n      \"target\": {\n        \"kind\": \"block\",\n        \"session_id\": \"session:<uuid>\",\n        \"window_id\": \"window:01234567-89ab-cdef-0123-456789abcde1\",\n        \"block_id\": \"block:<uuid>\",\n        \"label\": \"shell\",\n        \"where\": \"window 1\"\n      }\n    },\n    {\n      \"value\": \"server\",\n      \"form\": \"label\",\n      \"target\": {\n        \"kind\": \"window\",\n        \"session_id\": \"session:<uuid>\",\n        \"window_id\": \"window:01234567-89ab-cdef-0123-456789abcde2\",\n        \"label\": \"server\",\n        \"ordinal\": 2\n      }\n    }\n  ]\n}",
       "validation_notes": [
         "`kinds`, `scope`, and `context` choose what to search the same way as in `target.resolve`, and the call fails with `bad_request` in the same cases. Only the caller's session is taken from `context`.",
         "`prefix` matches the start of labels, ignoring case, and label completions keep the label's own case. White space around `prefix` is ignored. A control character inside it, such as a tab, fails the call with `bad_request`.",
@@ -9218,10 +9164,6 @@
                       "type": "string",
                       "description": "The window's ID, or the ID of the window that holds the block. Left out for sessions, clients, and detached blocks."
                     },
-                    "layer_id": {
-                      "type": "string",
-                      "description": "The layer that holds the block, as session.view and session.set_layer_state name it. Left out for everything but blocks, and for detached blocks."
-                    },
                     "block_id": {
                       "type": "string",
                       "description": "The block's ID. Set only for blocks."
@@ -9274,10 +9216,6 @@
                         "type": "string",
                         "description": "The window's ID, or the ID of the window that holds the block. Left out for sessions, clients, and detached blocks."
                       },
-                      "layer_id": {
-                        "type": "string",
-                        "description": "The layer that holds the block, as session.view and session.set_layer_state name it. Left out for everything but blocks, and for detached blocks."
-                      },
                       "block_id": {
                         "type": "string",
                         "description": "The block's ID. Set only for blocks."
@@ -9323,7 +9261,7 @@
         "additionalProperties": false
       },
       "request_example": "{\n  \"kinds\": [\"block\"],\n  \"queries\": [\"shell\", \"build\"],\n  \"scope\": { \"session\": \"work\" }\n}",
-      "response_example": "{\n  \"results\": [\n    {\n      \"query\": \"shell\",\n      \"status\": \"resolved\",\n      \"target\": {\n        \"kind\": \"block\",\n        \"session_id\": \"session:<uuid>\",\n        \"window_id\": \"window:<uuid>\",\n        \"layer_id\": \"layer:<uuid>\",\n        \"block_id\": \"block:<uuid>\",\n        \"label\": \"shell\",\n        \"where\": \"window 1\"\n      }\n    },\n    {\n      \"query\": \"build\",\n      \"status\": \"not_found\"\n    }\n  ]\n}",
+      "response_example": "{\n  \"results\": [\n    {\n      \"query\": \"shell\",\n      \"status\": \"resolved\",\n      \"target\": {\n        \"kind\": \"block\",\n        \"session_id\": \"session:<uuid>\",\n        \"window_id\": \"window:<uuid>\",\n        \"block_id\": \"block:<uuid>\",\n        \"label\": \"shell\",\n        \"where\": \"window 1\"\n      }\n    },\n    {\n      \"query\": \"build\",\n      \"status\": \"not_found\"\n    }\n  ]\n}",
       "validation_notes": [
         "List at least one kind in `kinds`, each only once, and `client` only on its own, or the call fails with `bad_request`. A kind the server doesn't know fails the same way, which can happen when the server is older than your client.",
         "Send at least one query, or the call fails with `bad_request`. Each query gets one entry in `results`, in the same order. A query that matches nothing or several things doesn't fail the call: its `status` is `not_found` or `ambiguous`.",
@@ -9338,8 +9276,7 @@
         "An empty session query selects the caller's session, or the only session if there's just one. With no sessions it's `not_found`, and with several it's `ambiguous`.",
         "An empty window query selects the window that holds `context.block_id`. If that block isn't set or is detached, it selects the active window of the session being searched. If several sessions are searched, because neither `scope.session` nor the context names one, it's `ambiguous`, and `candidates` lists the sessions to choose from.",
         "An empty block query selects `context.block_id` if that block is among those searched. Otherwise it selects the focused block of the window an empty window query would choose. With `scope.window`, it ignores `context.block_id` and selects that window's focused block.",
-        "A block candidate has a `layer_id`, the layer that holds the block. Pass it to `session.set_layer_state` to hide or show a floating pane you found by label, without reading `session.view`. A pane of the window's own layout is in the window's tiled layer. Older servers leave `layer_id` out.",
-        "Block searches include detached blocks, which are running but aren't placed in any window. They have no `window_id` or `layer_id`. `scope.window` leaves them out. A block's `where` reads `window 2` or `detached`. When several sessions are searched, it names the session too, as in `window 2 of work`, and a window's `where` reads `in work`.",
+        "Block searches include detached blocks, which are running but aren't placed in any window. `scope.window` leaves them out. A block's `where` reads `window 2` or `detached`. When several sessions are searched, it names the session too, as in `window 2 of work`, and a window's `where` reads `in work`.",
         "To look up a connected client, such as Rex.app, set `kinds` to `[\"client\"]`. A client query matches a full ID, a label, or the end of an ID, since clients have no positions. Every connected client is searched, unless `scope.session` limits the search to clients attached to that session.",
         "An empty client query selects `context.client_id` if that client is among those searched. Otherwise it selects the only client that reported its kind as `app` when it connected, such as Rex.app. With no app it's `not_found`, and with several it's `ambiguous`.",
         "`scope.window` is looked up among the sessions being searched. The call fails with `bad_request` if `kinds` includes `session` and `scope` is sent, even as an empty object, or if `scope.window` is set and `kinds` isn't just `block`. A query or scope that contains a control character, such as a newline, fails the same way."
@@ -9805,7 +9742,7 @@
         },
         {
           "name": "format",
-          "description": "Get the screen and scrollback as plain text, HTML, or escape sequences. To get only part of the terminal, set area. Its from and to are each 'cursor' or a point such as {\"tag\": \"active\", \"x\": 0, \"y\": 0}. The tag 'active' counts rows from the top of the live screen, 'screen' counts from the top of the scrollback, and 'history' covers only the scrollback. While a full-screen program runs, 'active' and 'screen' both mean the program's screen. Examples: {\"area\": {\"from\": {\"tag\": \"active\", \"x\": 0, \"y\": 0}}} returns only the live screen. {\"area\": {\"to\": \"cursor\"}, \"trim\": true, \"unwrap\": true} returns everything up to the cursor. {\"area\": {\"from\": {\"tag\": \"active\", \"x\": 0, \"y\": 0}, \"to\": {\"tag\": \"active\", \"x\": 39, \"y\": 23}, \"rectangle\": true}} returns the left 40 columns of the live screen.",
+          "description": "Get the screen and scrollback as plain text, HTML, or escape sequences.",
           "invoke": {
             "method": "com.superlogical.terminal.format"
           },
@@ -9815,92 +9752,6 @@
               "format": {
                 "type": "string",
                 "description": "The format to return: 'text' for plain text, 'html' for HTML with inline styles, or 'vt' for escape sequences that redraw the screen with its colors and styles. Defaults to 'text'."
-              },
-              "area": {
-                "type": [
-                  "null",
-                  "object"
-                ],
-                "properties": {
-                  "from": {
-                    "type": [
-                      "null",
-                      "string",
-                      "object"
-                    ],
-                    "description": "The first cell, either 'cursor' or a point such as {\"tag\": \"active\", \"x\": 0, \"y\": 0}. If left out, the area starts at the first cell of the scrollback.",
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "description": "A cell of the terminal. Either the string 'cursor', which is the cell the cursor is on, or an object such as {\"tag\": \"active\", \"x\": 0, \"y\": 0}."
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "tag": {
-                            "type": "string",
-                            "description": "Where x and y count from. 'active' counts from the top left of the live screen. 'screen' counts from the first row of the scrollback and continues through the live screen. 'history' counts from the first row of the scrollback and ends at the last row above the live screen. While a full-screen program uses the alternate screen, 'active' and 'screen' both mean that program's screen, and 'history' has no rows."
-                          },
-                          "x": {
-                            "type": "integer",
-                            "description": "The column, counted from 0 at the left edge.",
-                            "minimum": 0
-                          },
-                          "y": {
-                            "type": "integer",
-                            "description": "The row, counted from 0 at the top.",
-                            "minimum": 0
-                          }
-                        }
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "to": {
-                    "type": [
-                      "null",
-                      "string",
-                      "object"
-                    ],
-                    "description": "The last cell, either 'cursor' or a point such as {\"tag\": \"active\", \"x\": 79, \"y\": 23}. If left out, the area ends at the last cell of the live screen.",
-                    "anyOf": [
-                      {
-                        "type": "string",
-                        "description": "A cell of the terminal. Either the string 'cursor', which is the cell the cursor is on, or an object such as {\"tag\": \"active\", \"x\": 0, \"y\": 0}."
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "tag": {
-                            "type": "string",
-                            "description": "Where x and y count from. 'active' counts from the top left of the live screen. 'screen' counts from the first row of the scrollback and continues through the live screen. 'history' counts from the first row of the scrollback and ends at the last row above the live screen. While a full-screen program uses the alternate screen, 'active' and 'screen' both mean that program's screen, and 'history' has no rows."
-                          },
-                          "x": {
-                            "type": "integer",
-                            "description": "The column, counted from 0 at the left edge.",
-                            "minimum": 0
-                          },
-                          "y": {
-                            "type": "integer",
-                            "description": "The row, counted from 0 at the top.",
-                            "minimum": 0
-                          }
-                        }
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
-                  "rectangle": {
-                    "type": "boolean",
-                    "description": "If true, the area is the block of cells with from and to at opposite corners, such as one column of a full-screen program. If false or left out, the area is every cell from from to to, read like text."
-                  }
-                },
-                "description": "Return only this part of the terminal. If left out, the reply holds the whole scrollback and live screen. Both ends are included, and they may be given in either order. If from is left out, the area starts at the first cell of the scrollback. If to is left out, it ends at the last cell of the live screen. For example, {\"from\": {\"tag\": \"active\", \"x\": 0, \"y\": 0}} is only the live screen, and {\"to\": \"cursor\"} is everything up to the cursor. Older servers ignore area and return everything, so the reply may hold more than the area.",
-                "additionalProperties": false
               },
               "trim": {
                 "type": "boolean",
@@ -9970,7 +9821,7 @@
             "properties": {
               "content": {
                 "type": "string",
-                "description": "The screen and scrollback in the requested format, or only the area if the request set one. If id is set, this is only the first part."
+                "description": "The screen and scrollback in the requested format. If id is set, this is only the first part."
               },
               "id": {
                 "type": "integer",
@@ -9993,72 +9844,6 @@
           },
           "validation_notes": [
             "Call it as `com.superlogical.terminal.format` with `session_id`, `block_id`, and this method's own arguments under `args`."
-          ]
-        },
-        {
-          "name": "input",
-          "description": "Send text, pastes, and key presses to the terminal in one write, so no other input can land between them. A paste followed by the enter key submits the text whether or not the program has turned on bracketed paste. If any part is of a kind this server does not know, the call fails and nothing is sent.",
-          "invoke": {
-            "method": "com.superlogical.terminal.input"
-          },
-          "args_schema": {
-            "type": "object",
-            "properties": {
-              "parts": {
-                "type": [
-                  "null",
-                  "array"
-                ],
-                "items": {
-                  "type": "object",
-                  "properties": {
-                    "text": {
-                      "type": [
-                        "null",
-                        "string"
-                      ],
-                      "description": "Text to send exactly as given, as write sends its data. It may contain escape sequences."
-                    },
-                    "paste": {
-                      "type": [
-                        "null",
-                        "string"
-                      ],
-                      "description": "Text to send as a paste. If the program has turned on bracketed paste, the text is wrapped in paste markers. Otherwise each newline becomes a carriage return. Control characters that could act as commands are replaced with spaces."
-                    },
-                    "key": {
-                      "type": [
-                        "null",
-                        "string"
-                      ],
-                      "description": "A key to press and release, such as enter or ctrl+c, written as in a key binding. It is encoded for the program's keyboard modes and does not trigger key bindings."
-                    }
-                  },
-                  "additionalProperties": false
-                },
-                "description": "What to send, in order. Each part has exactly one of text, paste, or key. All parts are sent in one write, so no other input can land between them."
-              }
-            },
-            "required": [
-              "parts"
-            ],
-            "additionalProperties": false
-          },
-          "output_schema": {
-            "type": "object",
-            "properties": {
-              "bytes_written": {
-                "type": "integer",
-                "description": "The number of bytes queued once every part was encoded."
-              }
-            },
-            "required": [
-              "bytes_written"
-            ],
-            "additionalProperties": false
-          },
-          "validation_notes": [
-            "Call it as `com.superlogical.terminal.input` with `session_id`, `block_id`, and this method's own arguments under `args`."
           ]
         },
         {

@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { createServer, type Socket } from "node:net";
+import { join } from "node:path";
 import { Effect, Exit, Fiber, Layer, Queue } from "effect";
 import { describe, expect, test } from "vite-plus/test";
 import {
@@ -46,6 +49,39 @@ const versionResult = (rexVersion: string) => ({
   built_at: "2026-10-26T20:48:00Z",
   dirty: false,
   api_revision: REX_API_REVISION,
+});
+
+/** Accepts connections and never answers the WebSocket upgrade. */
+const startSilentServer = Effect.gen(function* () {
+  const directory = mkdtempSync("/tmp/rex-sdk-");
+  const socketPath = join(directory, "server.sock");
+  const sockets = new Set<Socket>();
+  const server = createServer((socket) => {
+    sockets.add(socket);
+    socket.on("error", () => {});
+    socket.on("close", () => sockets.delete(socket));
+    socket.resume();
+  });
+  yield* Effect.acquireRelease(
+    Effect.callback<void>((resume) => {
+      server.listen(socketPath, () => resume(Effect.void));
+    }),
+    () =>
+      Effect.sync(() => {
+        for (const socket of sockets) socket.destroy();
+        server.close();
+        rmSync(directory, { recursive: true, force: true });
+      }),
+  );
+  return {
+    socketPath,
+    waitForSockets: (count: number) =>
+      Effect.gen(function* () {
+        for (let turn = 0; turn < 50 && sockets.size !== count; turn += 1)
+          yield* Effect.sleep("10 millis");
+        expect(sockets.size).toBe(count);
+      }),
+  };
 });
 
 const exitTag = <A, E extends { readonly _tag: string }>(exit: Exit.Exit<A, E>) =>
@@ -170,7 +206,24 @@ describe("RexControl", () => {
       }),
     ));
 
-  test("rejects a server that speaks another API revision", () =>
+  // The stable Rex and the preview, each with the newest revision it speaks. Asking for a newer one
+  // than the stable Rex has locks out everyone who runs it.
+  test.each([
+    { rex: "1.0.1", newestApiRevision: 31 },
+    { rex: "1.0.2-preview.2", newestApiRevision: 37 },
+  ])("connects to Rex $rex, whose newest API revision is $newestApiRevision", (options) =>
+    runControlTest(
+      () =>
+        Effect.gen(function* () {
+          const control = yield* RexControl;
+          const info = yield* control.connection;
+          expect(info.apiRevision).toBe(REX_API_REVISION);
+        }),
+      options,
+    ),
+  );
+
+  test("reports a server that is too old as an unsupported revision", () =>
     runControlTest(
       () =>
         Effect.gen(function* () {
@@ -178,7 +231,43 @@ describe("RexControl", () => {
           const exit = yield* Effect.exit(control.connection);
           expect(exitTag(exit)).toEqual(["RexUnsupportedApiRevision"]);
         }),
-      { apiRevision: 17 },
+      { newestApiRevision: 17 },
+    ));
+
+  test("rejects a welcome with a revision it did not ask for", () =>
+    runControlTest(
+      () =>
+        Effect.gen(function* () {
+          const control = yield* RexControl;
+          const exit = yield* Effect.exit(control.connection);
+          expect(exitTag(exit)).toEqual(["RexUnsupportedApiRevision"]);
+        }),
+      { forcedApiRevision: 17 },
+    ));
+
+  test("closes the socket of a connect that fails or is interrupted before it opens", () =>
+    Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          const peer = yield* startSilentServer;
+          const layer = rexControlLayerWithoutDependencies.pipe(
+            Layer.provide(
+              rexConfigLayerFromOptions({ server: peer.socketPath, connectTimeout: "100 millis" }),
+            ),
+          );
+          yield* Effect.gen(function* () {
+            const control = yield* RexControl;
+            const exit = yield* Effect.exit(control.connection);
+            expect(exitTag(exit)).toEqual(["RexConnectionError"]);
+            yield* peer.waitForSockets(0);
+
+            const waiting = yield* Effect.forkChild(control.connection);
+            yield* peer.waitForSockets(1);
+            yield* Fiber.interrupt(waiting);
+            yield* peer.waitForSockets(0);
+          }).pipe(Effect.provide(layer));
+        }),
+      ),
     ));
 
   test("reports the server's no-common-revision close as an unsupported revision", () =>

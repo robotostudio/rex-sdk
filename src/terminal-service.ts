@@ -86,8 +86,6 @@ export interface RexWaitForExitOptions {
 export interface ITerminalService extends IRexFileTransfer {
   /** `com.superlogical.terminal.write`: types text into the terminal as if the user typed it; returns once queued. */
   readonly write: RexBlockMethodOperation<"com.superlogical.terminal.write">;
-  /** `com.superlogical.terminal.input`: sends text, pastes, and key presses in one write, so no other input lands between them. */
-  readonly input: RexBlockMethodOperation<"com.superlogical.terminal.input">;
   /** `com.superlogical.terminal.format`: the screen and scrollback as text, HTML, or escape sequences; may return only the first part. */
   readonly format: RexBlockMethodOperation<"com.superlogical.terminal.format">;
   /** `com.superlogical.terminal.blob_read`: reads part of a result too large for one reply, such as a long format result. */
@@ -447,7 +445,6 @@ export const makeTerminalService = Effect.gen(function* () {
     stream: (target, options) =>
       openRexTerminalStream(config, control, attachments, target, options),
     write: rexBlockMethodOperation(control, attachments, "com.superlogical.terminal.write"),
-    input: rexBlockMethodOperation(control, attachments, "com.superlogical.terminal.input"),
     format: rexBlockMethodOperation(control, attachments, "com.superlogical.terminal.format"),
     blobRead: rexBlockMethodOperation(control, attachments, "com.superlogical.terminal.blob_read"),
     clear: rexBlockNoArgsOperation(control, attachments, "com.superlogical.terminal.clear"),
